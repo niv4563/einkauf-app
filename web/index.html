@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Einkauf</title>
+<meta name="claude:search" content="Einkaufsliste mit Kacheln nach Abteilung, ähnlich wie Bring. Man tippt Artikel an, um sie auf die Liste zu setzen oder als gekauft abzuhaken. Lebensmittel, Haushalt, Drogerie, Kleider, Elektronik, Baumarkt und Büro in einer Liste, mit gelbem Kopf und farbigen Kacheln.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd21f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="kopf">
+  <div class="zeile"><h1>Einkauf</h1><span id="stand"></span>
+    <button class="kn" data-a="ansicht" id="ansicht">Im Laden</button><button class="kn" data-a="mehr">Mehr</button></div>
+  <form id="eingabe" autocomplete="off"><input id="suche" type="search" enterkeyhint="done" placeholder="Was brauchst du?" aria-label="Artikel suchen oder hinzufügen"><button class="haupt" id="plus">Hinzufügen</button></form>
+  <nav id="filter" aria-label="Bereiche"></nav>
+</header>
+<main>
+  <section id="treffer" hidden aria-label="Vorschläge"></section>
+  <section id="liste" aria-label="Einkaufsliste"></section>
+  <section id="katalog" aria-label="Artikel zum Hinzufügen"></section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="build-info.js"></script>
+<script src="js/01-katalog.js"></script>
+<script src="js/02-logik.js"></script>
+<script src="js/03-speicher.js"></script>
+<script src="js/04-oberflaeche.js"></script>
+<script src="js/lifepilot-client.js"></script>
+<script src="js/05-lifepilot.js"></script>
+</body>
+</html>

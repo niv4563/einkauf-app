@@ -1,0 +1,7 @@
+node_modules/
+www/
+testversion.html
+pub/
+paket/
+*.zip
+__pycache__/

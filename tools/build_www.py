@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Baut Einkauf nach www/. Aufruf: python3 tools/build_www.py web   (App) | python3 tools/build_www.py test <datei.html>   (eine Datei mit Beispielen)
+LifePilot: erlaubte Adressen nur aus LIFEPILOT_ORIGINS (Hub, Security Center). Ohne Angabe bleibt LifePilot aus."""
+import base64, json, os, pathlib, re, shutil, sys
+from PIL import Image, ImageDraw
+root = pathlib.Path(__file__).resolve().parent.parent; src = root / 'web'; kanal = sys.argv[1]; assert kanal in ('web', 'test')
+version = json.loads((root / 'package.json').read_text())['version']
+lp = os.environ.get('LIFEPILOT_ORIGINS', '').split() if kanal == 'web' else []
+for o in lp: assert re.fullmatch(r'https://[a-z0-9.-]+(:\d+)?|http://(127\.0\.0\.1|localhost)(:\d+)?', o), f'ungültige Adresse {o}'
+info = {'version': version, 'channel': kanal, 'lifepilot': lp}
+nas = os.environ.get('EINKAUF_NAS_TEST', '')            # nur für automatische Tests
+if nas: assert re.fullmatch(r'http://127\.0\.0\.1:\d+', nas); info['nasTest'] = nas
+bi = 'window.APP_BUILD = Object.freeze(' + json.dumps(info) + ');\n'
+font = lambda w: root / f'node_modules/@fontsource/figtree/files/figtree-latin-{w}-normal.woff2'
+face = lambda w, u: f"@font-face{{font-family:Figtree;font-weight:{w};font-display:swap;src:url({u}) format('woff2')}}\n"
+html = (src / 'index.html').read_text(encoding='utf-8')
+if kanal == 'test':
+    css = ''.join(face(w, 'data:font/woff2;base64,' + base64.b64encode(font(w).read_bytes()).decode()) for w in (500, 700)) + (src / 'app.css').read_text(encoding='utf-8')
+    html = re.sub(r'<link rel="(manifest|icon)"[^>]*>\n', '', html).replace('<link rel="stylesheet" href="fonts.css">\n', '').replace('<link rel="stylesheet" href="app.css">', '<style>\n' + css + '</style>')
+    html = re.sub(r'<script src="([^"]+)"></script>', lambda m: '<script>\n' + (bi if m[1] == 'build-info.js' else (src / m[1]).read_text(encoding='utf-8')) + '</script>', html)
+    pathlib.Path(sys.argv[2]).write_text(html, encoding='utf-8'); print('Testversion:', sys.argv[2]); sys.exit()
+out = root / 'www'; shutil.rmtree(out, ignore_errors=True); (out / 'fonts').mkdir(parents=True); (out / 'icons').mkdir()
+shutil.copytree(src / 'js', out / 'js')
+for f in ('app.css', 'manifest.webmanifest'): shutil.copy(src / f, out / f)
+for w in (500, 700): shutil.copy(font(w), out / 'fonts')
+(out / 'fonts.css').write_text(''.join(face(w, 'fonts/' + font(w).name) for w in (500, 700)))
+(out / 'build-info.js').write_text(bi)
+def icon(n):                                            # Einkaufstasche auf gelbem Grund
+    s = n * 4; k = s / 100; im = Image.new('RGB', (s, s), '#ffd21f'); d = ImageDraw.Draw(im); I = '#161616'
+    d.arc([37*k, 22*k, 63*k, 58*k], 180, 360, fill=I, width=round(5*k)); d.rounded_rectangle([26*k, 40*k, 74*k, 78*k], 6*k, fill=I)
+    d.line([(40*k, 59*k), (48*k, 67*k), (62*k, 51*k)], fill='#ffd21f', width=round(5.5*k), joint='curve'); return im.resize((n, n), Image.LANCZOS)
+for n in (192, 512): icon(n).save(out / 'icons' / f'icon-{n}.png')
+csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src " + ' '.join(["'self'", 'https://*.ts.net', *lp, *([nas] if nas else [])]) + "; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'"
+html = html.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{csp}">\n<meta name="referrer" content="no-referrer">', 1); assert '<script>' not in html
+(out / 'index.html').write_text(html, encoding='utf-8')
+files = sorted(p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file())
+(out / 'sw.js').write_text((src / 'sw.js').read_text(encoding='utf-8').replace('__VERSION__', f"{version}-{os.environ.get('GITHUB_RUN_NUMBER', '0')}").replace('__FILES__', json.dumps(['./'] + files)), encoding='utf-8')
+print('www gebaut, Version', version)
