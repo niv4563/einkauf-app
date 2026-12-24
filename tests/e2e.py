@@ -38,13 +38,17 @@ try:
         names = lambda p: p.evaluate('gruppen(S).map(g=>g.n).sort()')
         e = page(ein)
         # Bedienung
-        e.fill('#suche', '2 l Milch'); e.click('#plus'); e.fill('#suche', 'Winterstiefel, Gr. 42'); e.press('#suche', 'Enter'); e.fill('#suche', 'batt'); e.click('#treffer .k')
+        e.fill('#suche', '2 l Milch'); e.click('#plus'); e.fill('#suche', 'Winterstiefel, Gr. 42'); e.press('#suche', 'Enter'); check('Kleider zuerst zu «Überlegen»', 'Überlegen' in e.inner_text('#liste') and e.inner_text('#stand') == '1 offen'); e.click('#toast button'); e.fill('#suche', 'batt'); e.click('#treffer .k')
         check('Eingabe, Enter und Vorschlag', names(e) == ['Batterien', 'Milch', 'Winterstiefel'], names(e))
         e.click('#filter [data-k=kl]'); check('Filter zeigt nur Kleider', e.locator('#liste .auf').count() == 1); e.click('#filter [data-k=alle]')
         e.click('#liste .auf[aria-label^=Milch]'); check('Antippen = gekauft', 'Milch' not in names(e)); e.click('#toast button'); check('Rückgängig', 'Milch' in names(e))
         e.click('.det[aria-label$=Winterstiefel]'); e.check('#dw'); e.click('[data-a=dsave]'); check('Für später', 'Für später' in e.inner_text('#liste') and e.inner_text('#stand') == '2 offen', e.inner_text('#stand'))
         e.reload(); e.wait_for_timeout(500); check('Nach Neuladen noch da', len(names(e)) == 3)
         e.fill('#suche', '<img src=x onerror=alert(1)>'); e.press('#suche', 'Enter'); check('Eingaben werden nie als Code ausgeführt', e.locator('#liste img').count() == 0); e.evaluate("weg(S,offen(S).filter(i=>i.n.includes('<')).map(i=>i.id));sichern()")
+        e.click('#ansicht'); e.fill('#suche', 'Schokolade'); e.press('#suche', 'Enter'); check('Im Laden: Rückfrage', 'nicht auf deiner Liste' in e.inner_text('#dlg')); e.fill('#lpreis', '3.50'); e.click('[data-a=lspontan]'); e.click('#ansicht'); check('Spontankauf gezählt', 'CHF 3.50' in e.inner_text('.bil'), e.inner_text('#liste'))
+        e.click('#ansicht'); e.fill('#suche', 'Chips'); e.press('#suche', 'Enter'); e.click('[data-a=lspaeter]'); e.click('#ansicht'); check('Im Laden: zuerst überlegen', 'Chips' in e.inner_text('#liste') and e.inner_text('#stand') == '2 offen')
+        e.evaluate("{const i=offen(S).find(i=>i.n==='Chips');S.items[i.id]={...i,bis:Date.now()-1,t:Date.now()};sichern()}"); e.click('[data-a=lassen]'); check('Nein, lassen', 'gelassen' in e.inner_text('.bil') and 'Chips' not in names(e))
+        e.click('[data-a=mehr]'); e.locator('#ban').evaluate('x=>{x.closest("details").open=true}'); e.uncheck('#ban'); e.click('[data-a=zu]'); e.evaluate("setze('Schal','')"); check('Ausschalten wirkt', e.inner_text('#stand') == '3 offen', e.inner_text('#stand')); e.evaluate("weg(S,offen(S).filter(i=>i.n==='Schal').map(i=>i.id));bremsSetz({an:true})")
         # Gemeinsamer Speicher
         e.evaluate("c=>nasErstes('einkauf.test.ts.net',c)", code); inv = e.evaluate('nasEinladen()'); pc = page(ein, 1280, 850); pc.evaluate("setze('Seife','')"); pc.evaluate("c=>nasBeitreten('einkauf.test.ts.net',c)", inv); e.wait_for_timeout(2500)
         check('PC und Handy zeigen dieselbe Liste', names(e) == names(pc) and 'Seife' in names(e) and 'Milch' in names(pc), (names(e), names(pc)))

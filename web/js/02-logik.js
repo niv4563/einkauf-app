@@ -3,8 +3,8 @@
    zusammengeführt, die neuere Änderung gilt. Dadurch kann kein Gerät den Stand des anderen überschreiben. */
 if (typeof require !== 'undefined' && typeof ABT === 'undefined') Object.assign(globalThis, require('./01-katalog.js'));
 const QUELLEN = { menupilot: { n: 'MenuPilot', q: 'menu' }, privatplaner: { n: 'Privatplaner', q: 'privat' }, arbeitsplaner: { n: 'Arbeitsplaner', q: 'arbeit' } };
-const TABELLEN = ['items', 'recent', 'out', 'src', 'set'], TAG = 864e5, HALTEN = 180 * TAG, WARTEN_MS = 120e3, NOCHMAL_MS = 20 * 3600e3;
-const leer = () => ({ v: 1, items: {}, recent: {}, out: {}, src: {}, set: {} });
+const TABELLEN = ['items', 'recent', 'out', 'src', 'set', 'log'], TAG = 864e5, HALTEN = 180 * TAG, WARTEN_MS = 120e3, NOCHMAL_MS = 20 * 3600e3;
+const leer = () => ({ v: 1, items: {}, recent: {}, out: {}, src: {}, set: {}, log: {} });
 const norm = s => String(s).toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim();
 const saeubern = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const tagIso = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -40,9 +40,9 @@ const offen = S => Object.values(S.items).filter(i => i.o === 'o');
 /** Gleichnamige offene Einträge (z. B. Milch aus MenuPilot und von Hand) erscheinen als eine Kachel. */
 function gruppen(S) {
   const m = new Map();
-  for (const i of offen(S).sort((a, b) => (b.q === 'eigen') - (a.q === 'eigen') || a.a - b.a || (a.id < b.id ? -1 : 1))) { const k = norm(i.n) + (i.w ? '|w' : ''); (m.get(k) || m.set(k, []).get(k)).push(i); }
+  for (const i of offen(S).sort((a, b) => (b.q === 'eigen') - (a.q === 'eigen') || a.a - b.a || (a.id < b.id ? -1 : 1))) { const k = norm(i.n) + (i.bis ? '|b' : i.w ? '|w' : ''); (m.get(k) || m.set(k, []).get(k)).push(i); }
   return [...m.values()].map(L => { const h = L.find(i => i.u || i.q === 'eigen') || L[0], due = L.map(i => i.due).filter(Boolean).sort()[0];
-    return { ids: L.map(i => i.id), n: h.n, e: h.e, c: h.c, w: !!h.w, p: L.find(i => i.p)?.p, s: [...new Set(L.map(i => i.s).filter(Boolean))].join(' + '), q: [...new Set(L.map(i => i.q))].filter(q => q !== 'eigen'), due,
+    return { ids: L.map(i => i.id), n: h.n, e: h.e, c: h.c, w: !!h.w, bis: h.bis, a: h.a, p: L.find(i => i.p)?.p, s: [...new Set(L.map(i => i.s).filter(Boolean))].join(' + '), q: [...new Set(L.map(i => i.q))].filter(q => q !== 'eigen'), due,
       est: L.some(i => i.est != null) ? L.reduce((x, i) => x + (i.est || 0), 0) : null }; });
 }
 function dazu(S, name, spec, now = Date.now(), extra = {}) {
@@ -60,10 +60,27 @@ function kaufen(S, ids, now = Date.now()) {
 /** Rückgängig, solange «gekauft» noch nicht gemeldet ist; danach kommt der Artikel als eigener Eintrag zurück. */
 function zurueck(S, ids, now = Date.now()) {
   for (const id of ids) { const i = S.items[id]; if (!i || i.o === 'o') continue; const o = S.out[id];
+    if (S.log[id]) S.log[id] = { ...S.log[id], x: 1, t: now };
     if (o && o.sent) { dazu(S, i.n, i.s, now); continue; }
     if (o) S.out[id] = { ...o, x: 1, t: now }; S.items[id] = { ...i, o: 'o', bt: undefined, g: undefined, t: now }; }
 }
 const weg = (S, ids, now = Date.now()) => { for (const id of ids) if (S.items[id]?.o === 'o') S.items[id] = { ...S.items[id], o: 'x', p: undefined, t: now }; };
+/* ---------- Weniger Spontankäufe ----------
+   Bedenkzeit: Grösseres (Kleider, Geräte, Möbel) kommt zuerst zu «Überlegen» und erst nach der Frist auf ein Ja hin auf die Liste.
+   Ausgenommen: Verbrauchsmaterial und alles, was schon zweimal gekauft wurde. Einkäufe aus anderen Apps sind geplant und warten nie. */
+const EILIG = new Set(['batterien', 'glühbirne', 'druckerpatronen', 'staubsaugerbeutel']), BREMSE_ABT = ['kl', 'el', 'mo', 'bm', 'dh', 'so'];
+const bremse = S => ({ an: true, tage: 7, abt: ['kl', 'el', 'mo'], ...(S.set.bremse?.w || {}) });
+function mussWarten(S, name) { const b = bremse(S), e = einordnen(S, name), k = norm(e.n); return b.an && b.abt.includes(e.c) && !EILIG.has(k) && !((S.recent[k]?.d.length || 0) >= 2); }
+function ueberlegen(S, name, spec, now = Date.now(), extra = {}) { return dazu(S, name, spec, now, { ...extra, w: true, bis: now + bremse(S).tage * TAG }); }
+const entscheiden = (S, now = Date.now()) => gruppen(S).filter(g => g.bis && g.bis <= now);
+const aufListe = (S, ids, now = Date.now()) => { for (const id of ids) if (S.items[id]?.o === 'o') S.items[id] = { ...S.items[id], w: undefined, bis: undefined, t: now }; };
+const nochWarten = (S, ids, now = Date.now()) => { for (const id of ids) if (S.items[id]?.o === 'o') S.items[id] = { ...S.items[id], bis: now + bremse(S).tage * TAG, t: now }; };
+function merken(S, id, art, now) { const i = S.items[id]; S.log[id] = { art, n: i.n, chf: i.est ?? null, d: tagIso(now), t: now }; }
+function lassen(S, ids, now = Date.now()) { for (const id of ids) if (S.items[id]?.o === 'o') { merken(S, id, 'gelassen', now); weg(S, [id], now); } }
+function spontan(S, name, spec, est, now = Date.now()) { const e = einordnen(S, name), id = neueId(); S.items[id] = { id, ...e, s: saeubern(spec, 160), q: 'eigen', o: 'o', a: now, t: now, ...(est ? { est } : {}) }; merken(S, id, 'spontan', now); kaufen(S, [id], now); return id; }
+/** Monatszahlen; der Betrag zählt nur Artikel, bei denen ein Preis eingetragen ist. */
+function bilanz(S, monat) { const o = { gelassen: { n: 0, chf: 0 }, spontan: { n: 0, chf: 0 } }; for (const l of Object.values(S.log)) if (!l.x && l.d.startsWith(monat) && o[l.art]) { o[l.art].n++; o[l.art].chf += l.chf || 0; } return o; }
+const rappen = s => { const m = /^\s*(\d{1,6})(?:[.,](\d{1,2}))?/.exec(String(s ?? '').replace(/['’\s]/g, '')); return m ? +m[1] * 100 + +(m[2] || '0').padEnd(2, '0') : undefined; };
 /** «Wieder nötig?»: mindestens zweimal gekauft und der übliche Abstand ist fast um. */
 function faellig(S, now = Date.now()) {
   const da = new Set(offen(S).map(i => norm(i.n))), T = d => Date.parse(d + 'T12:00:00Z') / TAG, heute = T(tagIso(now));
@@ -106,4 +123,4 @@ function ausgang(S, now = Date.now()) {
 const gemeldet = (S, refs, now = Date.now()) => { for (const r of refs) if (S.out[r]) S.out[r] = { ...S.out[r], sent: now, t: now }; };
 const reihenfolge = S => { const o = S.set.order?.w || []; const alle = Object.keys(ABT); return [...o.filter(c => alle.includes(c)), ...alle.filter(c => !o.includes(c))]; };
 function alsText(S) { const G = gruppen(S).filter(g => !g.w); return 'Einkauf\n' + reihenfolge(S).flatMap(c => G.filter(g => g.c === c).map(g => `- ${g.n}${g.s ? ` (${g.s})` : ''}`)).join('\n'); }
-if (typeof module !== 'undefined') module.exports = { QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, tagIso, WARTEN_MS, NOCHMAL_MS };
+if (typeof module !== 'undefined') module.exports = { QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, bremse, mussWarten, ueberlegen, entscheiden, aufListe, nochWarten, lassen, spontan, bilanz, rappen, tagIso, WARTEN_MS, NOCHMAL_MS };

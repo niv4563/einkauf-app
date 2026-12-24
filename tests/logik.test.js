@@ -57,3 +57,19 @@ test('Wieder nötig: nach üblichem Abstand', () => {
   const S = L.leer(); for (const d of [0, 7, 14]) { L.dazu(S, 'Milch', '', T + d * 864e5); L.kaufen(S, L.offen(S).map(i => i.id), T + d * 864e5); }
   assert.equal(L.faellig(S, T + 16 * 864e5).length, 0); assert.equal(L.faellig(S, T + 21 * 864e5)[0].n, 'Milch');
 });
+test('Bedenkzeit: Grösseres wartet, Verbrauch, Wiederkauf und andere Apps nicht', () => {
+  const S = L.leer(), D = 864e5; for (const [n, x] of [['Jacke', true], ['Kopfhörer', true], ['Stuhl', true], ['Batterien', false], ['Milch', false], ['WC-Papier', false]]) assert.equal(L.mussWarten(S, n), x, n);
+  for (const d of [0, 90]) { L.dazu(S, 'Socken', '', T + d * D); L.kaufen(S, L.offen(S).map(i => i.id), T + d * D); } assert.equal(L.mussWarten(S, 'Socken'), false);
+  L.eingang(S, 'privatplaner', { as_of: iso(T), items: [w('Lampe', { cat: 'mo' })] }, T); assert.equal(L.gruppen(S)[0].w, false);
+  S.set.bremse = { w: { an: false }, t: T }; assert.equal(L.mussWarten(S, 'Jacke'), false);
+});
+test('Überlegen: Frage erst nach Ablauf; Nein, Ja und Rückgängig', () => {
+  const S = L.leer(), D = 864e5, { id } = L.ueberlegen(S, 'Jacke', '', T, { est: 14900 }); assert.equal(L.entscheiden(S, T + 6.9 * D).length, 0); assert.equal(L.entscheiden(S, T + 7 * D).length, 1);
+  assert.ok(!L.alsText(S).includes('Jacke')); L.lassen(S, [id], T + 7 * D); assert.deepEqual(L.bilanz(S, '2027-01').gelassen, { n: 1, chf: 14900 }); assert.equal(L.bilanz(S, '2027-02').gelassen.n, 0);
+  L.zurueck(S, [id], T + 7 * D + 1); assert.equal(L.bilanz(S, '2027-01').gelassen.n, 0); assert.equal(L.entscheiden(S, T + 7 * D + 1).length, 1); L.aufListe(S, [id], T + 7 * D + 2); assert.equal(L.gruppen(S)[0].w, false);
+});
+test('Spontankauf wird gezählt, Rückgängig zählt nicht; Beträge in Rappen', () => {
+  const S = L.leer(), id = L.spontan(S, 'Schokolade', '', 350, T); assert.deepEqual(L.bilanz(S, '2027-01').spontan, { n: 1, chf: 350 }); assert.deepEqual(L.ausgang(S, T + 9 * M), {});
+  L.zurueck(S, [id], T + 1); assert.equal(L.bilanz(S, '2027-01').spontan.n, 0);
+  for (const [s, r] of [['12', 1200], ['12.5', 1250], ['1’249,90', 124990], ['', undefined], ['x', undefined], ['0.05', 5]]) assert.equal(L.rappen(s), r, s);
+});

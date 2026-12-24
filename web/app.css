@@ -53,6 +53,9 @@ h2 i{width:14px;height:14px;border-radius:4px;background:var(--k)}
 .hinweis{background:light-dark(#fff3b8,#3b3410);border-radius:14px;padding:14px 16px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}
 .hinweis span{flex:1 1 260px}
 .still{border:1.5px solid var(--linie);border-radius:12px;background:none;min-height:44px;padding:0 16px;font-weight:700}
+.frage{border-radius:14px;background:var(--fl);padding:14px 16px;margin-bottom:14px}.frage>div:first-child{display:flex;gap:14px;align-items:center}.frage em{font-style:normal;font-size:34px}.frage p{margin:0;font-size:15px}.frage b{font-size:17px}
+.stapel{display:grid;gap:8px}
+.bil{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bil div{background:var(--fl);border-radius:14px;padding:12px 14px;font-size:15px}.bil b{display:block;font-size:28px;line-height:1.1}
 .rot{color:var(--rot)}
 .leer{padding:36px 0;max-width:34em}.leer h2{font-size:26px;margin:0 0 8px}
 details{border-top:1px solid var(--linie)}details:last-of-type{border-bottom:1px solid var(--linie)}

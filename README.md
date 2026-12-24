@@ -1,6 +1,7 @@
 # Einkauf
 
 Eine Einkaufsliste für alles: Lebensmittel, Haushalt, Drogerie und Apotheke, Kleider, Elektronik, Baumarkt und Möbel, Büro.
+Bedenkzeit für Grösseres und Rückfrage im Laden helfen gegen Spontankäufe.
 Sammelt offene Einkäufe über LifePilot (MenuPilot, Privatplaner, Arbeitsplaner) und meldet nur «gekauft» zurück.
 
 - Bauen: `npm install && LIFEPILOT_ORIGINS="<hub> <security-center>" python3 tools/build_www.py web` (Ergebnis in `www/`)
