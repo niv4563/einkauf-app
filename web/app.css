@@ -42,6 +42,7 @@ h2 i{width:14px;height:14px;border-radius:4px;background:var(--k)}
 .det{position:absolute;top:0;right:0;width:40px;height:40px;border:0;background:none;color:#fff;font-weight:700;font-size:20px;line-height:1;padding:0 0 8px;border-radius:14px}
 .abt{--k:oklch(.47 .12 var(--h))}
 :is(h2,summary) i,.z .ok::before{--k:light-dark(oklch(.47 .12 var(--h)),oklch(.75 .12 var(--h)))}
+.gr h2{font-size:16px;margin:16px 0 7px}.gr:first-child h2{margin-top:0}.gr h2 small{color:var(--leise);font-weight:500;font-size:15px}.gr .k{min-height:100px}
 .zeilen{display:grid;gap:8px}
 .z{display:flex;align-items:center;gap:12px;border-radius:14px;background:var(--fl);padding-right:6px}
 .z .ok{flex:1;display:flex;align-items:center;gap:14px;text-align:left;border:0;background:none;padding:10px 4px 10px 14px;min-height:64px}
