@@ -8,3 +8,5 @@ __pycache__/
 android/
 build/
 dist/
+*.jks
+*Schluessel*

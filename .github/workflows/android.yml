@@ -33,7 +33,7 @@ jobs:
       contents: write     # nötig, um das Release anzulegen
     env:
       WANTS_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
-      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_KEY: ${{ secrets.ANDROID_SIGNATUR != '' }}
       INPUT_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,16 +114,15 @@ jobs:
       - name: Signatur-Schlüssel bereitstellen
         if: env.IS_RELEASE == 'true'
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNATUR: ${{ secrets.ANDROID_SIGNATUR }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          SIGNATUR=$(printf '%s' "$SIGNATUR" | tr -d '[:space:]')
+          PW="${SIGNATUR%%.*}"; echo "::add-mask::$PW"
+          printf '%s' "${SIGNATUR#*.}" | base64 -d > "$RUNNER_TEMP/release.jks" || { echo "::error::Der Schlüssel ist nicht vollständig kopiert"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -alias einkauf -storepass "$PW" >/dev/null 2>&1 || { echo "::error::Der Schlüssel ist nicht vollständig kopiert"; exit 1; }
+          { echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"; echo "ANDROID_KEYSTORE_PASSWORD=$PW"; echo "ANDROID_KEY_PASSWORD=$PW"; echo "ANDROID_KEY_ALIAS=einkauf"; } >> "$GITHUB_ENV"
 
       - name: App bauen (APK mit Update-Funktion)
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
           mkdir -p dist
@@ -138,7 +137,7 @@ jobs:
       - name: Signatur prüfen
         if: env.IS_RELEASE == 'true'
         env:
-          EXPECTED: ${{ secrets.ANDROID_CERT_SHA256 }}
+          EXPECTED: b166b6592e785fd4f0bb32b39312d3038a9d3fdd020f097c2d69962d364e8d3e   # öffentlicher Fingerabdruck, kein Geheimnis
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           APK=dist/Einkauf-${{ steps.ver.outputs.version }}.apk
