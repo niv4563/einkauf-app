@@ -13,13 +13,19 @@ const reihe = g => `<div class="z"><button class="ok" data-a="kauf" data-ids="${
 const wahl = (a, spec = '') => `<button class="k" data-a="dazu" data-n="${esc(a.n)}" data-s="${esc(spec)}"><em>${esc(a.e)}</em><span lang="de">${esc(a.n)}</span>${spec ? `<small>${esc(spec)}</small>` : ''}</button>`;
 const farbe = c => `--h:${ABT[c][2]}`;
 
+/** Neben dem Titel: Zahl der Artikel und nur dann ein Hinweis, wenn etwas noch nicht auf dem NAS ist. */
+function abgleichZeigen() {
+  const c = nasCfg(), warten = c && NAS.offen && NAS.fehler, el = $('stand'); if (!el) return;
+  el.textContent = [UI.offen ? `${UI.offen} offen` : '', warten ? 'nicht abgeglichen' : ''].filter(Boolean).join(', ');
+  const k = $('nasstand'); if (k) k.textContent = NAS.stopp ? 'Dieses Gerät ist auf dem NAS gesperrt.' : NAS.fehler ? `${NAS.fehler} Deine Änderungen sind auf diesem Gerät gespeichert und werden später von selbst übertragen.` : NAS.offen ? 'Wird abgeglichen …' : `Alles abgeglichen${NAS.at ? `, zuletzt um ${new Date(NAS.at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })}` : ''}.`;
+}
 function zeichne() {
   if (typeof ABT === 'undefined' || !$('liste')) return;
   const G = gruppen(S), jetzt = G.filter(g => !g.w), z = {}; for (const g of jetzt) z[ABT[g.c][0]] = (z[ABT[g.c][0]] || 0) + 1;
   const plan = einkaufsplan(S), P = plan.touren.flatMap(t => t.L); UI.akt = new Map(P.filter(x => x.o).map(x => [x.g.ids[0], x.o])); if (UI.tour && !plan.touren.some(t => t.d === UI.tour)) UI.tour = null;
   const inTour = UI.tour && new Set(plan.touren.find(t => t.d === UI.tour).L.map(x => x.g.ids[0]));
   const im = c => UI.ber === 'alle' || ABT[c][0] === UI.ber, L = jetzt.filter(g => im(g.c) && (!inTour || inTour.has(g.ids[0]))), sp = G.filter(g => g.w && !g.bis && im(g.c)), jetztMs = Date.now(), frage = entscheiden(S, jetztMs), ue = G.filter(g => g.bis > jetztMs && im(g.c)), est = L.filter(g => g.est != null);
-  $('stand').textContent = !L.length ? '' : `${L.length} offen`;
+  UI.offen = L.length; abgleichZeigen();
   $('ansicht').setAttribute('aria-pressed', UI.laden);
   $('filter').innerHTML = [['alle', 'Alles'], ...BEREICHE].map(([k, n]) => `<button data-a="ber" data-k="${k}" aria-pressed="${UI.ber === k}">${n}<b>${k === 'alle' ? jetzt.length || '' : z[k] || ''}</b></button>`).join('');
   // Gruppiert nach Abteilung in der Reihenfolge, wie du durch den Laden gehst (Mehr › Reihenfolge der Abteilungen)
@@ -127,8 +133,9 @@ function mehr() {
   <details><summary>Weniger Spontankäufe</summary><div class="inh"><div class="kns" style="margin:0 0 14px"><button class="still" data-a="budget">Budget</button><button class="still" data-a="vorrat">Vorräte prüfen</button></div><label class="feld">Gelüste pro Woche<select id="gz">${[0, 1, 2, 3, 4].map(n => `<option ${n === geluestZahl(S) ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="wahl"><input type="checkbox" id="ban" ${bremse(S).an ? 'checked' : ''}>Bedenkzeit und Rückfrage im Laden</label><label class="feld">Bedenkzeit<select id="btage">${[1, 3, 7, 14, 30].map(n => `<option value="${n}" ${n === bremse(S).tage ? 'selected' : ''}>${n} ${n === 1 ? 'Tag' : 'Tage'}</option>`).join('')}</select></label><p><b>Gilt für</b></p>${BREMSE_ABT.map(c => `<label class="wahl"><input type="checkbox" data-babt="${c}" ${bremse(S).abt.includes(c) ? 'checked' : ''}>${ABT[c][1]}</label>`).join('')}<p class="leise">Verbrauchsmaterial wie Batterien, alles schon zweimal Gekaufte und Einkäufe aus deinen anderen Apps kommen immer direkt auf die Liste.</p></div></details>
   <details><summary>Reihenfolge der Abteilungen</summary><div class="inh"><p class="leise">So sortiert, wie du durch den Laden gehst.</p>${reihenfolge(S).map(k => `<div class="ord"><span>${ABT[k][1]}</span><button class="still" data-a="hoch" data-c="${k}" aria-label="${ABT[k][1]} nach oben">↑</button><button class="still" data-a="runter" data-c="${k}" aria-label="${ABT[k][1]} nach unten">↓</button></div>`).join('')}</div></details>
   <details><summary>LifePilot</summary><div class="inh" id="lpkarte">${typeof lpKarte === 'function' ? lpKarte() : ''}</div></details>
-  <details><summary>Handy und PC gemeinsam</summary><div class="inh">${TEST ? '<p class="leise">In dieser Testversion bleiben die Einträge im Browser dieses Geräts.</p>' : c ? `<p>${NAS.fehler ? esc(NAS.fehler) : 'Verbunden mit ' + esc(c.h) + '.'}</p><div class="kns"><button class="haupt" data-a="nasein">Weiteres Gerät hinzufügen</button><button class="still" data-a="nasger">Geräte</button><button class="still rot" data-a="nasweg">Trennen</button></div><div id="nasout"></div>`
+  <details><summary>Handy und PC gemeinsam</summary><div class="inh">${TEST ? '<p class="leise">In dieser Testversion bleiben die Einträge im Browser dieses Geräts.</p>' : c ? `<p>Verbunden mit ${esc(c.h)}.<br><span id="nasstand"></span></p><div class="kns"><button class="haupt" data-a="nasjetzt">Jetzt abgleichen</button><button class="still" data-a="nasein">Weiteres Gerät hinzufügen</button><button class="still" data-a="nasger">Geräte</button><button class="still rot" data-a="nasweg">Trennen</button></div><div id="nasout"></div>`
     : `<p class="leise">Beide Geräte zeigen dieselbe Liste. Die Daten liegen verschlüsselt auf deinem NAS.</p><label class="feld">Adresse<input id="nh" placeholder="einkauf.name.ts.net" autocomplete="off" value="${esc(nasVorschlag())}"></label><label class="feld">Code<input id="nc" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off"></label><div class="kns"><button class="haupt" data-a="nas1">Erstes Gerät verbinden</button><button class="still" data-a="nas2">Mit Code eines anderen Geräts</button></div><p id="nasout" class="rot"></p>`}</div></details>`);
+  abgleichZeigen();
 }
 async function foto(f) {
   const url = URL.createObjectURL(f), im = new Image(); try { await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = url; }); const k = Math.min(1, 360 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
@@ -161,7 +168,7 @@ const AKT = {
   nas1: () => nasTun(() => nasErstes($('nh').value, $('nc').value)), nas2: () => nasTun(() => nasBeitreten($('nh').value, $('nc').value)),
   async nasein() { try { $('nasout').innerHTML = `<p style="margin-top:12px">Am anderen Gerät eingeben, 10 Minuten gültig:</p><pre style="font-size:18px">${await nasEinladen()}</pre>`; } catch (e) { $('nasout').textContent = e.message; } },
   async nasger() { try { const L = await nasFrage(nasCfg(), '/v1/geraete'); $('nasout').innerHTML = L.map(d => `<div class="ord"><span>${esc(d.name)}${d.ich ? ' (dieses Gerät)' : ''}</span>${d.ich ? '' : `<button class="still rot" style="width:auto;padding:0 14px" data-a="nassperr" data-id="${esc(d.id)}">Sperren</button>`}</div>`).join(''); } catch (e) { $('nasout').textContent = e.message; } },
-  async nassperr(b) { try { await nasFrage(nasCfg(), '/v1/geraete/' + b.dataset.id, { m: 'DELETE' }); AKT.nasger(); } catch (e) { toast(e.message); } }, nasweg() { nasSetz(null); mehr(); toast('Getrennt. Die Liste bleibt auf diesem Gerät.'); },
+  async nassperr(b) { try { await nasFrage(nasCfg(), '/v1/geraete/' + b.dataset.id, { m: 'DELETE' }); AKT.nasger(); } catch (e) { toast(e.message); } }, nasjetzt() { nasJetzt(); }, nasweg() { nasSetz(null); mehr(); toast('Getrennt. Die Liste bleibt auf diesem Gerät.'); },
 };
 async function nasTun(f) { $('nasout').textContent = 'Verbinde …'; try { await f(); mehr(); toast('Gerät verbunden.'); } catch (e) { $('nasout').textContent = e.message; } }
 function schieb(c, d) { const o = reihenfolge(S), i = o.indexOf(c), j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; S.set.order = { w: o, t: Date.now() }; sichern(); const y = $('dlg').scrollTop; mehr(); for (const D of $('dlg').querySelectorAll('details')) D.open = D.querySelector('summary').textContent.startsWith('Reihenfolge'); $('dlg').scrollTop = y; $('dlg').querySelector(`[data-c="${c}"][data-a="${d < 0 ? 'hoch' : 'runter'}"]`)?.focus(); }

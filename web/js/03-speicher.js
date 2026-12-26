@@ -26,7 +26,7 @@ function nasHost(s) {
 }
 async function nasFrage(c, pfad, o = {}, ms = 30000) {
   let r, j; const url = (window.APP_BUILD?.nasTest || 'https://' + c.h) + pfad;
-  try { r = await fetch(url, { method: o.m || 'GET', body: o.b ? JSON.stringify(o.b) : undefined, signal: AbortSignal.timeout(ms), cache: 'no-store', credentials: 'omit', redirect: 'error', headers: { ...(c.t ? { Authorization: 'Bearer ' + c.t } : {}), ...(o.b ? { 'Content-Type': 'application/json' } : {}), ...o.h } }); j = await r.json().catch(() => null); }
+  try { r = await fetch(url, { method: o.m || 'GET', body: o.b ? JSON.stringify(o.b) : undefined, signal: o.ab ? AbortSignal.any([o.ab, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms), cache: 'no-store', credentials: 'omit', redirect: 'error', headers: { ...(c.t ? { Authorization: 'Bearer ' + c.t } : {}), ...(o.b ? { 'Content-Type': 'application/json' } : {}), ...o.h } }); j = await r.json().catch(() => null); }
   catch (e) { throw new Error('Das NAS ist nicht erreichbar. Läuft es, und ist Tailscale auf diesem Gerät eingeschaltet?'); }
   if (r.ok && j) return j; if (r.status === 409) return { konflikt: true };
   throw Object.assign(new Error({ 401: 'Dieses Gerät ist auf dem NAS gesperrt.', 403: j?.f, 404: 'leer', 429: 'Zu viele Fehlversuche. Bitte 10 Minuten warten.' }[r.status] || `Fehler auf dem NAS (${r.status}).`), { s: r.status });
@@ -42,27 +42,35 @@ async function nasAb() {
   if (NAS.stopp || !nasCfg()) return; if (NAS.laeuft) { NAS.nochmal = true; return; } NAS.laeuft = true;
   try {
     for (let i = 0; i < 6; i++) {
-      const c = nasCfg(), txt = stabil(S), h = await shaHex(txt); if (h === c.lh) break;
+      const c = nasCfg(), txt = stabil(S), h = await shaHex(txt); NAS.offen = h !== c.lh; if (!NAS.offen) break; nasZeige();
       const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(c.ep, c.rev + 1) }, await schluessel(c.k), await packen(TE.encode(txt), CompressionStream));
       const r = await nasFrage(c, '/v1/daten', { m: 'PUT', b: { iv: b64(iv), ct: b64(new Uint8Array(ct)) }, h: { 'If-Match': c.ep + ':' + c.rev } }, 60000);
       if (r.konflikt) { await nasHol(c); continue; }
-      nasSetz({ ...c, ep: r.ep, rev: r.rev, lh: h }); break;
+      nasSetz({ ...c, ep: r.ep, rev: r.rev, lh: h }); NAS.offen = false; break;
     }
     NAS.fehler = ''; NAS.at = Date.now();
   } catch (e) { NAS.fehler = e.message; if (e.s === 401) NAS.stopp = true; }
-  finally { NAS.laeuft = false; if (NAS.nochmal) { NAS.nochmal = false; setTimeout(nasAb, 200); } }
+  finally { NAS.laeuft = false; nasZeige(); if (NAS.nochmal) { NAS.nochmal = false; setTimeout(nasAb, 200); } }
 }
+/* Warten, das sich wecken lässt: Netz wieder da, App wieder vorne oder «Jetzt abgleichen» → sofort statt erst nach der Wartezeit */
+let weck = null;
+const pause = ms => new Promise(r => { const t = setTimeout(fertig, ms); function fertig() { clearTimeout(t); if (weck === fertig) weck = null; r(); } weck = fertig; });
+function nasJetzt() { if (!nasCfg() || NAS.stopp) return; NAS.frisch = true; NAS.frage?.abort(); weck?.(); nasAb(); nasWache(); }
+addEventListener('online', nasJetzt); addEventListener('pageshow', nasJetzt); document.addEventListener('visibilitychange', () => { if (!document.hidden) nasJetzt(); });
 async function nasWache() {
   if (NAS.wacht) return; NAS.wacht = true; let f = 0;
   while (nasCfg() && !NAS.stopp) {
-    const c = nasCfg();
-    try { const h = await nasFrage(c, `/v1/neu?ep=${encodeURIComponent(c.ep)}&rev=${c.rev}`, {}, 40000); f = 0; NAS.fehler = '';
-      if (h.ep !== nasCfg()?.ep || h.rev !== nasCfg()?.rev) { if (NAS.laeuft) { await new Promise(r => setTimeout(r, 500)); continue; } NAS.laeuft = true; try { await nasHol(nasCfg()); } finally { NAS.laeuft = false; } NAS.at = Date.now(); nasAb(); } }
-    catch (e) { NAS.fehler = e.message; if (e.s === 401) { NAS.stopp = true; break; } await new Promise(r => setTimeout(r, Math.min(60000, 3000 * ++f))); }
-    if (document.hidden) await new Promise(r => { const w = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', w); r(); } }; document.addEventListener('visibilitychange', w); });
+    if (document.hidden) { await pause(600000); continue; }
+    const c = nasCfg(); NAS.frisch = false; NAS.frage = new AbortController();
+    try {
+      const h = await nasFrage(c, `/v1/neu?ep=${encodeURIComponent(c.ep)}&rev=${c.rev}`, { ab: NAS.frage.signal }, 40000); f = 0;
+      if (h.ep !== nasCfg()?.ep || h.rev !== nasCfg()?.rev) { if (NAS.laeuft) { await pause(500); continue; } NAS.laeuft = true; try { await nasHol(nasCfg()); } finally { NAS.laeuft = false; } }
+      await nasAb();                                                              // auch wenn das NAS nichts Neues hat: hier kann noch etwas auf den Versand warten
+    } catch (e) { if (NAS.frisch) { f = 0; continue; } NAS.fehler = e.message; nasZeige(); if (e.s === 401) { NAS.stopp = true; break; } await pause(Math.min(30000, 2000 * ++f)); }
   }
   NAS.wacht = false;
 }
+const nasZeige = () => { if (typeof abgleichZeigen === 'function') abgleichZeigen(); };
 const nasStart = () => { if (nasCfg()) { NAS.stopp = false; nasAb(); nasWache(); } };
 const geraetName = () => matchMedia('(max-width:860px)').matches ? 'Handy' : 'PC';
 const ABC32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', zufall = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC32[b & 31]).join('');

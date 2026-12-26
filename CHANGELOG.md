@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.1
+
+- Fehler behoben: Änderungen ohne Empfang, zum Beispiel im Laden, wurden später nicht an das NAS geschickt. Jetzt gleicht die App ab, sobald wieder Netz da ist oder du sie öffnest.
+- Unter Mehr siehst du, ob alles abgeglichen ist, und kannst den Abgleich selbst starten.
+
 ## 1.4.0
 
 - Budget: Vor jedem Einkauf steht, wie viel du ausgeben kannst.

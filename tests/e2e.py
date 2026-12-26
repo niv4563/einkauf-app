@@ -67,6 +67,8 @@ try:
         check('PC und Handy zeigen dieselbe Liste', names(e) == names(pc) and 'Seife' in names(e) and 'Milch' in names(pc), (names(e), names(pc)))
         e.evaluate("setze('Hammer','');setze('Leim','')"); pc.evaluate("setze('Reis','')"); e.wait_for_timeout(4500); check('Gleichzeitig geändert: nichts verloren', names(e) == names(pc) and {'Hammer', 'Leim', 'Reis'} <= set(names(e)), (names(e), names(pc)))
         blob = pathlib.Path(tmp + '/nas/stand.json').read_text(); check('Auf dem NAS nur verschlüsselt', 'Milch' not in blob and set(json.loads(blob)) == {'ep', 'rev', 'at', 'iv', 'ct'})
+        e.context.set_offline(True); e.wait_for_timeout(300); e.evaluate("setze('Couverts','')"); e.wait_for_timeout(2500); check('Ohne Netz: Hinweis', 'nicht abgeglichen' in e.inner_text('#stand'), e.inner_text('#stand')); e.context.set_offline(False); e.wait_for_timeout(5000)
+        check('Ohne Netz geändert, danach auf dem PC', 'Couverts' in names(pc) and 'nicht' not in e.inner_text('#stand'), (names(pc), e.inner_text('#stand')))
         # LifePilot
         cfg = lambda p, k: p.evaluate(f"lpClient.configure({{hub:'{D['hub']}',sc:'{D['sc']}',keyId:'{k}',enabled:true}})")
         m = page(mpu, 1280, 850); m.evaluate("()=>{fresh();S.settings.planStart=TODAY;generate(TODAY,21,{seed:3});ensureL();lAdd('Entkalker','1 Flasche');save()}")
