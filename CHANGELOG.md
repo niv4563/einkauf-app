@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.3.1
+
+- An Samsung angepasst: Statusleiste, Kameraloch und Navigationstasten sind immer lesbar, auch im Dunkelmodus. Neues App-Symbol und gelber Startbildschirm.
+
 ## 1.3.0
 
 - Einkauf gibt es jetzt als Handy-App für Android. Sie arbeitet mit derselben Liste wie der PC und meldet, wenn eine neue Version da ist.

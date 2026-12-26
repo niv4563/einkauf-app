@@ -50,4 +50,14 @@ v = var.read_text(encoding='utf-8')
 v = re.sub(r'minSdkVersion = \d+', 'minSdkVersion = 29', v)
 var.write_text(v, encoding='utf-8')
 assert 'minSdkVersion = 29' in v
+# Symbol für One UI/Android: gelber Grund, eigener Vordergrund (auch für einfarbige Symbole); Startbild gelb statt Capacitor-Logo
+any_ = res / 'mipmap-anydpi-v26'; any_.mkdir(exist_ok=True)
+xml = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background"/>\n    <foreground android:drawable="@mipmap/ic_launcher_vorne"/>\n    <monochrome android:drawable="@mipmap/ic_launcher_vorne"/>\n</adaptive-icon>\n'
+for f in ('ic_launcher', 'ic_launcher_round'): (any_ / f'{f}.xml').write_text(xml, encoding='utf-8')
+(res / 'values' / 'ic_launcher_background.xml').write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFD21F</color>\n</resources>\n', encoding='utf-8')
+st = res / 'values' / 'styles.xml'; t = st.read_text(encoding='utf-8')
+if 'windowSplashScreenBackground' not in t:
+    assert t.count('<item name="android:background">@drawable/splash</item>') == 1
+    t = t.replace('<item name="android:background">@drawable/splash</item>', '<item name="windowSplashScreenBackground">@color/ic_launcher_background</item>\n        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_vorne</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>')
+    st.write_text(t, encoding='utf-8')
 print('Android-Projekt angepasst')

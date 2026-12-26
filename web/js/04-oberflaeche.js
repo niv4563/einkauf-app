@@ -149,6 +149,9 @@ zeichne(); wachhalten(); setTimeout(nasStart, 500);
 /* Handy-App: Zurück-Taste schliesst zuerst Dialog, Suche, Laden-Ansicht. Einmal pro Tag nach einer neuen Version schauen (nur die Versionsnummer wird abgefragt). */
 const CapApp = window.Capacitor?.Plugins?.App;
 if (window.APP_BUILD?.channel === 'direct' && CapApp) CapApp.addListener('backButton', () => { if ($('sperre')) return CapApp.exitApp(); if ($('dlg').open) return $('dlg').close(); if ($('suche').value) { $('suche').value = ''; return zeichne(); } if (UI.laden) return AKT.ansicht(); CapApp.exitApp(); });
+/* Symbole in Statusleiste und Navigationstasten: dunkel auf Gelb/Weiss, hell im Dunkelmodus, bei offenem Dialog und bei der Sperre */
+function balken() { const B = window.Capacitor?.Plugins?.SystemBars; if (window.APP_BUILD?.channel !== 'direct' || !B?.setStyle) return; const zu = $('dlg').open || !!$('sperre'), nacht = matchMedia('(prefers-color-scheme:dark)').matches; const s = (bar, d) => B.setStyle({ bar, style: d ? 'DARK' : 'LIGHT' })?.catch?.(() => { }); s('StatusBar', zu); s('NavigationBar', zu || nacht); }
+new MutationObserver(balken).observe(document.body, { childList: true, subtree: false }); new MutationObserver(balken).observe($('dlg'), { attributes: true, attributeFilter: ['open'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', balken); balken();
 const neuer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 async function updateSuche() {
   if (window.APP_BUILD?.channel !== 'direct') return; const h = tagIso(Date.now()); let u = lies('einkauf-update') || {};

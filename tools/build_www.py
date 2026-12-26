@@ -25,6 +25,9 @@ for f in ('app.css', 'manifest.webmanifest'): shutil.copy(src / f, out / f)
 for w in (500, 700): shutil.copy(font(w), out / 'fonts')
 (out / 'fonts.css').write_text(''.join(face(w, 'fonts/' + font(w).name) for w in (500, 700)))
 (out / 'build-info.js').write_text(bi)
+def vorne(n):                                           # Vordergrund für das Android-Symbol: Tasche in der sicheren Mitte, Rest durchsichtig
+    s = n * 4; k = s / 100 * .78; o = s * .11; im = Image.new('RGBA', (s, s), (0, 0, 0, 0)); d = ImageDraw.Draw(im); I = '#161616'; X = lambda *v: [o + x * k for x in v]
+    d.arc(X(37, 22, 63, 58), 180, 360, fill=I, width=round(5*k)); d.rounded_rectangle(X(26, 40, 74, 78), 6*k, fill=I); d.line([tuple(X(40, 59)), tuple(X(48, 67)), tuple(X(62, 51))], fill=(0, 0, 0, 0), width=round(5.5*k), joint='curve'); return im.resize((n, n), Image.LANCZOS)
 def icon(n):                                            # Einkaufstasche auf gelbem Grund
     s = n * 4; k = s / 100; im = Image.new('RGB', (s, s), '#ffd21f'); d = ImageDraw.Draw(im); I = '#161616'
     d.arc([37*k, 22*k, 63*k, 58*k], 180, 360, fill=I, width=round(5*k)); d.rounded_rectangle([26*k, 40*k, 74*k, 78*k], 6*k, fill=I)
@@ -36,6 +39,7 @@ if kanal == 'direct':                                   # Symbole für Android
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">\n', ''); (out / 'manifest.webmanifest').unlink()
     for name, px in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
         d = root / 'build/android-res' / f'mipmap-{name}'; d.mkdir(parents=True, exist_ok=True)
+        vorne(px * 108 // 48).save(d / 'ic_launcher_vorne.png')
         for f in ('ic_launcher', 'ic_launcher_round'): icon(px).save(d / f'{f}.png')
 (out / 'index.html').write_text(html, encoding='utf-8')
 files = sorted(p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file())
