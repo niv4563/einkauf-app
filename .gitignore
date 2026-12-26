@@ -5,3 +5,6 @@ pub/
 paket/
 *.zip
 __pycache__/
+android/
+build/
+dist/
