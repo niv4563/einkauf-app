@@ -57,6 +57,10 @@ h2 i{width:14px;height:14px;border-radius:4px;background:var(--k)}
 .still{border:1.5px solid var(--linie);border-radius:12px;background:none;min-height:44px;padding:0 16px;font-weight:700}
 .plan{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}.plan button{border:2px solid var(--linie);border-radius:14px;background:none;text-align:left;padding:10px 14px;display:grid;min-height:84px;align-content:start}.plan b{font-size:18px}.plan span{font-size:15px}.plan small{color:var(--leise);font-size:14px}.plan button[aria-pressed=true]{border-color:var(--ink);background:var(--fl)}
 .ak{position:absolute;left:0;top:0;background:var(--gelb);color:#161616;font-style:normal;font-weight:700;font-size:13px;line-height:1;padding:5px 8px;border-radius:14px 0 10px 0}.z .ap{display:block;color:var(--ink);font-weight:700}
+.karte{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;width:100%;border:0;text-align:left;border-radius:14px;background:var(--fl);padding:14px 16px;margin-bottom:10px;font-size:15px}.karte>span{flex:1 1 220px}.karte b{font-size:17px}.karte .kns{margin:0}.karte small{color:var(--leise);font-size:14px}.bud{display:grid;gap:7px}.lb{display:grid;gap:3px}.lb b{font-size:22px}
+.bal{display:block;height:10px;border-radius:5px;background:var(--linie);overflow:hidden}.bal i{display:block;height:100%;background:var(--ink);border-radius:5px}.bal .zuviel{background:var(--rot)}
+.breit{width:100%;min-height:54px;margin-top:20px}
+.vr{border-top:1px solid var(--linie);padding:10px 0}.vr>div{display:flex;gap:6px;margin-top:6px}.vr button{flex:1;min-height:44px;padding:0 8px}
 .frage{border-radius:14px;background:var(--fl);padding:14px 16px;margin-bottom:14px}.frage>div:first-child{display:flex;gap:14px;align-items:center}.frage em{font-style:normal;font-size:34px}.frage p{margin:0;font-size:15px}.frage b{font-size:17px}
 .stapel{display:grid;gap:8px}
 .bil{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bil div{background:var(--fl);border-radius:14px;padding:12px 14px;font-size:15px}.bil b{display:block;font-size:28px;line-height:1.1}
@@ -69,7 +73,7 @@ summary i{width:14px;height:14px;border-radius:4px;background:var(--k)}summary::
 details>.kacheln,details>.inh{padding-bottom:16px}
 dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 32px - 2*max(var(--ot),var(--ou)));padding:20px;overflow:auto}
 dialog::backdrop{background:#000a}
-.dk{display:flex;gap:12px;align-items:start;justify-content:space-between;margin-bottom:16px}.dk h2{font-size:24px;margin:6px 0 0}
+.dk{display:flex;gap:12px;align-items:start;justify-content:space-between;margin-bottom:16px}.dk button{flex:none}.dk h2{font-size:24px;margin:6px 0 0}
 .feld{display:block;margin-bottom:14px;font-weight:700}.feld :is(input,select,textarea){display:block;width:100%;margin-top:5px;min-height:48px;border:1.5px solid var(--linie);border-radius:12px;background:var(--fl);padding:10px 12px;font-weight:500;font-size:16px}
 .wahl{display:flex;gap:12px;align-items:center;min-height:48px;margin-bottom:10px;font-weight:700}.wahl input{width:22px;height:22px;accent-color:#161616}
 .kns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

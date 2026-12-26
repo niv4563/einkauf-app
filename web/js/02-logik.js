@@ -13,9 +13,10 @@ const stabil = x => Array.isArray(x) ? '[' + x.map(stabil).join(',') + ']' : x &
 
 function zusammen(a, b, now = Date.now()) {
   const o = leer();
-  for (const T of TABELLEN) for (const s of [a, b]) for (const [k, e] of Object.entries((s && s[T]) || {})) {
+  const alle = new Set([...TABELLEN, ...[a, b].flatMap(s => Object.keys(s || {}).filter(k => k !== 'v' && k !== '__proto__' && s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])))]);
+  for (const T of alle) for (const s of [a, b]) for (const [k, e] of Object.entries((s && s[T]) || {})) {
     if (k === '__proto__' || !e || typeof e.t !== 'number') continue;
-    const x = o[T][k]; if (!x || e.t > x.t || (e.t === x.t && stabil(e) > stabil(x))) o[T][k] = e;
+    const x = (o[T] ||= {})[k]; if (!x || e.t > x.t || (e.t === x.t && stabil(e) > stabil(x))) o[T][k] = e;
   }
   for (const [k, i] of Object.entries(o.items)) if (i.o !== 'o' && now - i.t > HALTEN) delete o.items[k];
   for (const [k, i] of Object.entries(o.out)) if (now - i.t > HALTEN) delete o.out[k];
@@ -123,4 +124,4 @@ function ausgang(S, now = Date.now()) {
 const gemeldet = (S, refs, now = Date.now()) => { for (const r of refs) if (S.out[r]) S.out[r] = { ...S.out[r], sent: now, t: now }; };
 const reihenfolge = S => { const o = S.set.order?.w || []; const alle = Object.keys(ABT); return [...o.filter(c => alle.includes(c)), ...alle.filter(c => !o.includes(c))]; };
 function alsText(S) { const G = gruppen(S).filter(g => !g.w); return 'Einkauf\n' + reihenfolge(S).flatMap(c => G.filter(g => g.c === c).map(g => `- ${g.n}${g.s ? ` (${g.s})` : ''}`)).join('\n'); }
-if (typeof module !== 'undefined') module.exports = { norm, TAG, QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, bremse, mussWarten, ueberlegen, entscheiden, aufListe, nochWarten, lassen, spontan, bilanz, rappen, tagIso, WARTEN_MS, NOCHMAL_MS };
+if (typeof module !== 'undefined') module.exports = { neueId, saeubern, norm, TAG, QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, bremse, mussWarten, ueberlegen, entscheiden, aufListe, nochWarten, lassen, spontan, bilanz, rappen, tagIso, WARTEN_MS, NOCHMAL_MS };

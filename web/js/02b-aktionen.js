@@ -61,4 +61,4 @@ function einkaufsplan(S, now = Date.now()) {
   for (const z of Z) { const x = z.O.filter(x => laeden.includes(x.o.laden)).sort((a, b) => b.sp - a.sp || a.i - b.i)[0], i = x ? x.i : 0; T[i].L.push({ g: z.g, o: x?.o, laden: x ? x.o.laden : pl.laden }); T[i].sp += x ? x.sp : 0; }
   return { touren: T, laeden };
 }
-if (typeof module !== 'undefined') module.exports = { aktLesen, aktSpeichern, passt, angebote, rabatt, touren, einkaufsplan, planSetz, LAEDEN, gueltig };
+if (typeof module !== 'undefined') module.exports = { plusTage, wtag, alleAktionen, aktLesen, aktSpeichern, passt, angebote, rabatt, touren, einkaufsplan, planSetz, LAEDEN, gueltig };

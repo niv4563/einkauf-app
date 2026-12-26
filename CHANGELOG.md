@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.4.0
+
+- Budget: Vor jedem Einkauf steht, wie viel du ausgeben kannst.
+- «Einkauf abschliessen» im Laden: Betrag der Quittung und Spontankäufe eintragen.
+- Gelüste einplanen, zwei pro Woche (änderbar).
+- «Hast du noch genug zu Hause?» am Einkaufstag und am Tag davor.
+- Hinweis, wenn sich eine Aktion auf Vorrat lohnt.
+- Auslöser von Spontankäufen merken und das Muster sehen.
+
 ## 1.3.2
 
 - Die Liste ist nach Abteilungen gruppiert, in der Reihenfolge des Einkaufs: Früchte und Gemüse, Brot, Milch, Fleisch, Vorrat, Getränke, Haushalt und so weiter. Die Reihenfolge änderst du unter Mehr.
