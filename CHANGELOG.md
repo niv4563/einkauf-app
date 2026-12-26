@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.0
+
+- Über 1000 Artikel statt 258, in jeder Abteilung nach Untergruppen geordnet, zum Beispiel «Tamilische Küche» oder «Wäsche».
+- Die Suche findet auch andere Wörter: «Karotten» zeigt Rüebli, «Klopapier» zeigt WC-Papier, «Apfel» zeigt Äpfel.
+
 ## 1.4.1
 
 - Fehler behoben: Änderungen ohne Empfang, zum Beispiel im Laden, wurden später nicht an das NAS geschickt. Jetzt gleicht die App ab, sobald wieder Netz da ist oder du sie öffnest.

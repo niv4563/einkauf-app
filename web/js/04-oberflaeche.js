@@ -63,18 +63,24 @@ function bilanzHtml() {
   const t = (x, n) => `<div><b>${x.n}</b> ${n}${x.chf ? `<br>${chf(x.chf)}` : ''}</div>`;
   return `<h2>Dieser Monat</h2><div class="bil">${t(b.gelassen, 'nach Bedenkzeit gelassen')}${t(b.spontan, b.spontan.n === 1 ? 'Spontankauf' : 'Spontankäufe')}</div>${mu ? `<p class="leise" style="margin-top:10px">Häufigster Grund: ${GRUENDE[mu.g][0]}, ${mu.a} von ${mu.n} Mal. ${GRUENDE[mu.g][1]}</p>` : ''}`;
 }
+/** Artikel einer Abteilung mit Zwischentiteln; eigene Artikel zuerst, damit man sie nicht suchen muss. */
+function untergruppen(A) { const G = new Map([['Eigene', []]]); for (const a of A) { const g = a.g || 'Eigene'; (G.get(g) || G.set(g, []).get(g)).push(a); } return [...G].filter(([, L]) => L.length).map(([g, L]) => `<h3>${esc(g)}</h3><div class="kacheln">${L.map(a => wahl(a)).join('')}</div>`).join(''); }
+const falt = s => norm(s).replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u');
+const ANDERS = Object.entries(SYNONYME).map(([w, n]) => [falt(w), norm(n)]);
 function katalog(im) {
   const da = new Set(offen(S).filter(i => !i.w || i.bis).map(i => norm(i.n))), frei = a => im(a.c) && !da.has(norm(a.n)), f = faellig(S).filter(frei);
   const letzte = Object.values(S.recent).filter(r => !r.x && frei(r) && !f.some(x => x.n === r.n)).sort((a, b) => b.t - a.t).slice(0, 12);
   const eigene = Object.values(S.recent).filter(r => !r.x && !ARTIKEL.some(a => norm(a.n) === norm(r.n)));
   $('katalog').innerHTML = (f.length ? `<h2>Wieder nötig?</h2><div class="kacheln">${f.map(a => wahl(a)).join('')}</div>` : '') + (letzte.length ? `<h2>Zuletzt gekauft</h2><div class="kacheln">${letzte.map(a => wahl(a)).join('')}</div>` : '')
-    + `<h2>Artikel</h2>` + reihenfolge(S).filter(im).map((c, i) => { const A = [...ARTIKEL, ...eigene].filter(a => a.c === c && frei(a)); return A.length ? `<details class="abt" data-c="${c}" style="${farbe(c)}" ${UI.auf.has(c) ? 'open' : ''}><summary><i></i>${ABT[c][1]}</summary><div class="kacheln">${UI.auf.has(c) ? A.map(a => wahl(a)).join('') : ''}</div></details>` : ''; }).join('');
+    + `<h2>Artikel</h2>` + reihenfolge(S).filter(im).map((c, i) => { const A = [...ARTIKEL, ...eigene].filter(a => a.c === c && frei(a)); return A.length ? `<details class="abt" data-c="${c}" style="${farbe(c)}" ${UI.auf.has(c) ? 'open' : ''}><summary><i></i>${ABT[c][1]}</summary>${UI.auf.has(c) ? untergruppen(A) : ''}</details>` : ''; }).join('');
 }
 document.addEventListener('toggle', e => { const c = e.target.dataset?.c; if (!c || e.target.open === UI.auf.has(c)) return; e.target.open ? UI.auf.add(c) : UI.auf.delete(c); if (e.target.open) katalog(c => UI.ber === 'alle' || ABT[c][0] === UI.ber); }, true);
 function suche() {
   const roh = $('suche').value, box = $('treffer'); if (!roh.trim()) { box.hidden = true; return; }
   const { n, s } = zerlegen(roh), q = norm(n), alle = new Map([...ARTIKEL, ...Object.values(S.recent).filter(r => !r.x)].map(a => [norm(a.n), a]));
-  const T = [...alle.entries()].filter(([k]) => k.includes(q)).sort((a, b) => b[0].startsWith(q) - a[0].startsWith(q) || a[0].length - b[0].length).slice(0, 11).map(x => x[1]);
+  const f = falt(n), syn = new Set(f.length < 3 ? [] : ANDERS.filter(([w]) => w.startsWith(f)).map(x => x[1]));
+  const rang = k => { const x = falt(k); return k === q ? 0 : syn.has(k) ? 1 : x.startsWith(f) ? 2 : x.split(/[ -]/).some(w => w.startsWith(f)) ? 3 : x.includes(f) ? 4 : 9; };
+  const T = [...alle.entries()].map(([k, a]) => [rang(k), k, a]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].length - b[1].length).slice(0, 17).map(x => x[2]);
   box.hidden = false; box.innerHTML = `<div class="kacheln">${T.map(a => wahl(a, s)).join('')}${alle.has(q) || !q ? '' : wahl({ ...einordnen(S, n) }, s)}</div>`;
   const h = tagIso(Date.now()), O = q.length < 3 ? [] : alleAktionen(S, h).filter(o => norm(o.n).includes(q)).sort((a, b) => rabatt(b) - rabatt(a)).slice(0, 8);
   if (O.length) box.innerHTML += `<h2>In Aktion</h2>${O.map(aktZeile).join('')}`;
@@ -107,7 +113,7 @@ function fertigsave() {
 function vorratDlg() {
   const V = vorraete(S); auf('Vorräte prüfen', `${V.length ? V.map(v => `<div class="vr"><b>${esc(v.e)} ${esc(v.n)}</b><div><button class="still" data-a="vgenug" data-n="${esc(v.n)}">Genug</button><button class="haupt" data-a="vkauf" data-n="${esc(v.n)}">Nachkaufen</button><button class="still" data-a="vnie" data-n="${esc(v.n)}" aria-label="${esc(v.n)} nicht mehr fragen">Nie</button></div></div>`).join('') : '<p>Alles geprüft.</p>'}<p class="leise" style="margin-top:14px">Bei «Genug» fragt die App in zwei Wochen wieder, bei «Nie» nicht mehr.</p><label class="feld">Eigenen Vorrat ergänzen<input id="vn" autocomplete="off" placeholder="z. B. Linsen"></label><div class="kns"><button class="still" data-a="vneu">Ergänzen</button><button class="haupt" data-a="vfertig">Fertig</button></div>`);
 }
-function geluestDlg() { const A = [...Object.values(S.recent).filter(r => !r.x && r.c === 'ss'), ...ARTIKEL.filter(a => a.c === 'ss')].filter((a, i, L) => L.findIndex(b => norm(b.n) === norm(a.n)) === i).slice(0, 9); auf('Gelüst einplanen', `<div class="kacheln">${A.map(a => wahl(a).replace('data-a="dazu"', 'data-a="gplan"')).join('')}</div><label class="feld" style="margin-top:16px">Etwas anderes<input id="gn" autocomplete="off" placeholder="z. B. Vermicelles"></label><button class="haupt" data-a="geigen">Einplanen</button>`); }
+function geluestDlg() { const A = [...Object.values(S.recent).filter(r => !r.x && r.c === 'ss'), ...['Schokolade', 'Guetzli', 'Chips', 'Popcorn', 'Gummibärli', 'Glace', 'Nachos', 'Pralinés', 'Kuchen'].map(n => ARTIKEL.find(a => a.n === n))].filter((a, i, L) => L.findIndex(b => norm(b.n) === norm(a.n)) === i).slice(0, 9); auf('Gelüst einplanen', `<div class="kacheln">${A.map(a => wahl(a).replace('data-a="dazu"', 'data-a="gplan"')).join('')}</div><label class="feld" style="margin-top:16px">Etwas anderes<input id="gn" autocomplete="off" placeholder="z. B. Vermicelles"></label><button class="haupt" data-a="geigen">Einplanen</button>`); }
 function neuFertig(txt, ids) { $('suche').value = ''; $('dlg').close(); sichern(); toast(txt, ids); }
 const auf = (titel, html) => { $('dlg').innerHTML = `<div class="dk"><h2>${titel}</h2><button class="still" data-a="zu">Schliessen</button></div>${html}`; if (!$('dlg').open) $('dlg').showModal(); };
 function detail(ids) {

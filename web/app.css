@@ -71,6 +71,7 @@ summary{min-height:50px;display:flex;align-items:center;gap:10px;font-weight:700
 summary::-webkit-details-marker{display:none}
 summary i{width:14px;height:14px;border-radius:4px;background:var(--k)}summary::after{content:"+";margin-left:auto;font-size:22px;padding-right:6px}details[open]>summary::after{content:"–"}
 details>.kacheln,details>.inh{padding-bottom:16px}
+.abt h3{font-size:15px;margin:6px 0 8px;color:var(--leise)}
 dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 32px - 2*max(var(--ot),var(--ou)));padding:20px;overflow:auto}
 dialog::backdrop{background:#000a}
 .dk{display:flex;gap:12px;align-items:start;justify-content:space-between;margin-bottom:16px}.dk button{flex:none}.dk h2{font-size:24px;margin:6px 0 0}

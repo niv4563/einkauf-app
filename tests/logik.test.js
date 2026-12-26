@@ -73,3 +73,10 @@ test('Spontankauf wird gezählt, Rückgängig zählt nicht; Beträge in Rappen',
   L.zurueck(S, [id], T + 1); assert.equal(L.bilanz(S, '2027-01').spontan.n, 0);
   for (const [s, r] of [['12', 1200], ['12.5', 1250], ['1’249,90', 124990], ['', undefined], ['x', undefined], ['0.05', 5]]) assert.equal(L.rappen(s), r, s);
 });
+test('Katalog: gross, eindeutig, vollständig', () => {
+  const { ABT, ARTIKEL, SYNONYME } = require('../web/js/01-katalog.js'), namen = ARTIKEL.map(a => a.n.toLowerCase());
+  assert.ok(ARTIKEL.length > 1000); assert.equal(new Set(namen).size, namen.length);
+  for (const a of ARTIKEL) assert.ok(ABT[a.c] && a.g && a.e && a.n && a.n.length <= 40, JSON.stringify(a));
+  for (const c of Object.keys(ABT)) assert.ok(ARTIKEL.some(a => a.c === c), c);
+  for (const [w, n] of Object.entries(SYNONYME)) { assert.ok(namen.includes(n.toLowerCase()), n); assert.ok(!namen.includes(w.toLowerCase()), w); }
+});
