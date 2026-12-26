@@ -5,9 +5,40 @@
    • Geschrieben wird nur auf den Stand, den das Gerät kennt (If-Match). Sonst 409: Die App führt zuerst zusammen.
    • Eine neue Version wird vollständig geschrieben und erst dann umbenannt; frühere Stände bleiben eine Zeit lang liegen.
    Ohne Fremdpakete. Nach aussen nur über HTTPS (Tailscale) erreichbar, siehe compose.yml. */
+/* Updates: Der Speicher holt neue Versionen selbst von GitHub. Angenommen wird nur ein Paket, das mit dem Schlüssel der Handy-App
+   unterschrieben und neuer ist. Es liegt in daten/app und wird bei jedem Start erneut geprüft. Startet ein neuer Serverteil dreimal
+   nicht richtig, läuft wieder der mitgelieferte. */
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), C = require('crypto');
 const DIR = process.env.DATEN || '/daten', PORT = +(process.env.PORT || 8080), HOST = process.env.HOST || '127.0.0.1';
 const ORIGINS = new Set((process.env.HERKUNFT || 'https://niv4563.github.io,https://localhost').split(',').map(s => s.trim()));
+const REL = process.env.UPDATE_QUELLE || 'https://github.com/niv4563/einkauf-app/releases', PUB = process.env.PAKET_PUB || `-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAygWxyjTpERVUZo695MOE
+6aj1XPJ7kfSl7Y7wBuAi/wYCrAQVf+mPK/15sq6irYQm27iLFr797Oq5Ex1y05M0
+3+rulV0Khmg0QMy8eo1H1YVxesbL7jbBJhjmw69fFC/wtg3fP5cPGtvepFndMa29
+6oDdm66cX/T1uqmU4KjXQKVlJ828CkqVqysTP7Q3rlG6kbd6bWIjZAKYXZXFWpOk
+KmMNs+7UtFd9pkxJ8M8IamjzirugxakX9+QHNUGW9cA/++okfIPrYSc2AePSgKjh
+3VNilnBzgjd/vj0HZlYbm8QIaIbdwUPXjYu+ggAkuUuSQcOBqcKZE0X/a3Uv9Ef9
+iZqtKuOvD0+sHKCNVWmZLUzZuJxrcIa/I6P8F2BkKp2vR1fQzraPGaUVmrM7Q0KE
+Khw/X2Us6Ilq92BHrzqHrIT9PSprjxnw1y98qBdhgBaPzL3eCCxQwCp1ipmcTkBJ
+qX0P1feq5SHbpS5Nngn1Fr6psOtOjaEEqYyKYQySlBY9RnHbHCR28UggVbjGVIPp
+TvfJNztsiVbxieKamXrgtXE1YCuIskt/QcKJ52y1R7Wps+NNik9i78yRJttDz9ED
+sByT9vuqzfMyArubc7LZ0EDOhBKp/wPClivrnzbAoDTJxAHDn/rORxgVrmZtuAJH
+T4o5KMlnyMGU0RXPbzvPvn8CAwEAAQ==
+-----END PUBLIC KEY-----`;
+const PD = path.join(DIR, 'app'), PF = path.join(PD, 'paket.json'), PS = PF + '.sig', PV = path.join(PD, 'versuch.json'), WWW = process.env.WWW || '/app/www';
+const neuer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for(let i = 0; i < 3; i++) if(x[i] !== y[i]) return x[i] > y[i]; return false; };
+function pruefe(buf, sig){                                              // wirft, wenn etwas nicht stimmt
+  if(!C.verify('sha256', buf, PUB, Buffer.from(String(sig).trim(), 'base64'))) throw new Error('Unterschrift ungültig');
+  const p = JSON.parse(buf.toString('utf8')); if(!/^\d+\.\d+\.\d+$/.test(p.version) || typeof p.server !== 'string' || !p.files?.['index.html'] || !Array.isArray(p.neu)) throw new Error('Paket unvollständig'); return p; }
+const versuch = () => { try{ return JSON.parse(fs.readFileSync(PV, 'utf8')); }catch(e){ return {}; } };
+const platte = (() => { try{ return /"version": "(\d+\.\d+\.\d+)"/.exec(fs.readFileSync(path.join(WWW, 'build-info.js'), 'utf8'))[1]; }catch(e){ return '0.0.0'; } })();
+let QUELLTEXT = globalThis.EINKAUF_QUELLE || fs.readFileSync(__filename, 'utf8'), paket = null;
+try{ if(fs.existsSync(PF)){ const p = pruefe(fs.readFileSync(PF), fs.readFileSync(PS, 'utf8')), v = versuch(); if(neuer(p.version, platte) && !(v.v === p.version && v.n >= 3)) paket = p; else if(neuer(p.version, platte)) console.error('Version ' + p.version + ' startet nicht, bleibe bei ' + platte); } }catch(e){ console.error('Update-Paket nicht benutzt:', e.message); }
+if(paket && !globalThis.EINKAUF_QUELLE && paket.server !== QUELLTEXT){      // neuerer Serverteil aus dem geprüften Paket
+  const v = versuch(); fs.writeFileSync(PV, JSON.stringify({ v: paket.version, n: (v.v === paket.version ? v.n : 0) + 1 })); globalThis.EINKAUF_QUELLE = paket.server;
+  const M = require('module'), m = new M(__filename, module); m.filename = __filename; m.paths = module.paths; m._compile(paket.server, __filename); return;
+}
+if(globalThis.EINKAUF_QUELLE) setTimeout(() => { try{ fs.rmSync(PV, { force: true }); }catch(e){} }, +(process.env.BEWAEHRT || 30) * 1000).unref();
 const MAX = 40e6, WAIT = +(process.env.WARTEN || 25) * 1000, INV_MS = 10 * 60e3;
 const VER = path.join(DIR, 'verlauf'); fs.mkdirSync(VER, { recursive: true, mode: 0o700 });
 const sha = s => C.createHash('sha256').update(s).digest('hex'), rnd = n => C.randomBytes(n).toString('base64url');
@@ -30,9 +61,29 @@ function keep(){                                                     // frühere
     const L = fs.readdirSync(VER).filter(f => /^\d{4}-\d\d-\d\d_\d+\.json$/.test(f)).sort().reverse(), day = new Set(); L.forEach((f, i) => { const d = f.slice(0, 10), first = !day.has(d); day.add(d); if(i >= 20 && !(first && day.size <= 30)) fs.unlinkSync(path.join(VER, f)); });
   }catch(e){ console.error('Verlauf:', e.message); } }
 /* Die App selbst (nur diese Dateien, beim Start gelesen; kein Zugriff auf andere Pfade) */
-const WWW = process.env.WWW || '/app/www', APP = new Map(), ART = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
-(function lade(d, w){ if(!fs.existsSync(d)) return; for(const e of fs.readdirSync(d, { withFileTypes: true })){ const p = path.join(d, e.name); if(e.isDirectory()) lade(p, w + e.name + '/'); else if(e.isFile() && ART[path.extname(e.name)]) APP.set(w + e.name, { b: fs.readFileSync(p), t: ART[path.extname(e.name)] }); } })(WWW, '/');
-if(APP.has('/index.html')) APP.set('/', APP.get('/index.html'));
+const ART = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+let APP = new Map(), appV = platte, appNeu = [];
+function setzeApp(p){                                                  // p = geprüftes Paket oder null (Ordner www)
+  const A = new Map(), rein = (w, b) => { const t = ART[path.extname(w)]; if(t) A.set('/' + w, { b, t }); };
+  if(p) for(const [w, b] of Object.entries(p.files)) rein(w, Buffer.from(b, 'base64'));
+  else (function lade(d, w){ if(!fs.existsSync(d)) return; for(const e of fs.readdirSync(d, { withFileTypes: true })){ const f = path.join(d, e.name); if(e.isDirectory()) lade(f, w + e.name + '/'); else if(e.isFile()) rein(w + e.name, fs.readFileSync(f)); } })(WWW, '');
+  if(A.has('/index.html')) A.set('/', A.get('/index.html')); APP = A; appV = p ? p.version : platte; appNeu = p ? p.neu.map(String).slice(0, 12) : [];
+}
+setzeApp(paket); paket = null;
+const U = { t: 0, fehler: '', p: null };
+async function hole(u, max){ const r = await fetch(u, { signal: AbortSignal.timeout(60e3) }); if(!r.ok) throw new Error('Antwort ' + r.status); const L = []; let n = 0; for await(const c of r.body){ n += c.length; if(n > max) throw new Error('zu gross'); L.push(c); } return Buffer.concat(L); }
+function suche(){ return U.p ||= (async () => {
+  U.t = Date.now();
+  try{
+    const r = await fetch(REL + '/latest', { redirect: 'manual', signal: AbortSignal.timeout(20e3) }), v = /\/tag\/v(\d+\.\d+\.\d+)$/.exec(r.headers.get('location') || '')?.[1]; if(!v) throw new Error('keine Version gefunden');
+    const x = versuch(); if(neuer(v, appV) && !(x.v === v && x.n >= 3)){
+      const buf = await hole(`${REL}/download/v${v}/Einkauf-App.json`, 12e6), sig = (await hole(`${REL}/download/v${v}/Einkauf-App.json.sig`, 5000)).toString('utf8'), p = pruefe(buf, sig); if(p.version !== v) throw new Error('falsche Version im Paket');
+      fs.mkdirSync(PD, { recursive: true, mode: 0o700 }); fs.rmSync(PS, { force: true }); write('app/paket.json', buf); write('app/paket.json.sig', sig); setzeApp(p); console.log('App auf Version ' + v + ' aktualisiert');
+      if(p.server !== QUELLTEXT){ console.log('Neuer Serverteil, starte neu'); setTimeout(() => process.kill(process.pid, 'SIGTERM'), 1500); }
+    } U.fehler = '';
+  }catch(e){ U.fehler = e.message; console.error('Update-Suche:', e.message); }
+})().finally(() => { U.p = null; }); }
+if(process.env.UPDATES !== '0'){ const T = 6 * 36e5; (function takt(){ suche().then(() => setTimeout(takt, U.fehler ? 30 * 60e3 : T).unref()); })(); }
 const eigen = (o, q) => { try{ return new URL(o).host === q.headers.host; }catch(e){ return false; } };      // die App vom NAS selbst
 const wake = () => { for(const w of [...waiters]) w(); };
 
@@ -44,6 +95,7 @@ const srv = http.createServer(async (q, a) => {
   try{
     const u = new URL(q.url, 'http://x'), P = q.method + ' ' + u.pathname;
     if(P === 'GET /gesund') return send(200, { ok: true });
+    if(P === 'GET /app-version'){ if(u.searchParams.get('jetzt') && process.env.UPDATES !== '0' && (U.p || Date.now() - U.t > 15e3)) await suche(); return send(200, { v: appV, neu: appNeu, geprueft: U.t, fehler: U.fehler }); }
     if(q.method === 'GET' || q.method === 'HEAD'){ const f = APP.get(u.pathname); if(f){ a.writeHead(200, { 'Content-Type': f.t, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' }); return a.end(q.method === 'HEAD' ? undefined : f.b); } }
     if(!erlaubt) return send(403, { f: 'Herkunft nicht erlaubt' });
     if(q.method === 'OPTIONS') return send(204);

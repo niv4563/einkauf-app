@@ -14,7 +14,7 @@ tmp = tempfile.mkdtemp(); ps = [port() for _ in range(3)]; nasp = webp = port()
 svc = subprocess.Popen(['node', str(LP / 'tests/run-services.js'), tmp, *map(str, ps)], stdout=subprocess.PIPE, text=True); D = json.loads(svc.stdout.readline())
 env = {**os.environ, 'LIFEPILOT_ORIGINS': f"{D['hub']} {D['sc']}"}
 subprocess.run([sys.executable, 'tools/build_www.py', 'web'], cwd=ROOT, env={**env, 'EINKAUF_NAS_TEST': f'http://127.0.0.1:{nasp}'}, check=True, capture_output=True)
-nas = subprocess.Popen(['node', str(ROOT / 'nas/server.js')], stdout=subprocess.PIPE, text=True, env={**os.environ, 'DATEN': tmp + '/nas', 'PORT': str(nasp), 'WARTEN': '2', 'WWW': str(ROOT / 'www'), 'NETZWACHE': '0'})
+nas = subprocess.Popen(['node', str(ROOT / 'nas/server.js')], stdout=subprocess.PIPE, text=True, env={**os.environ, 'DATEN': tmp + '/nas', 'PORT': str(nasp), 'WARTEN': '2', 'WWW': str(ROOT / 'www'), 'NETZWACHE': '0', 'UPDATES': '0'})
 code = ''
 while not code: m = re.search(r'Einrichtcode: (\S+)', nas.stdout.readline()); code = m[1] if m else ''
 def admin(url, key, kid, meth, path, body=None):

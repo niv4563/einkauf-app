@@ -134,6 +134,19 @@ jobs:
           gradle --no-daemon assembleRelease -PappVersionCode=${{ steps.ver.outputs.code }} -PappVersionName=${{ steps.ver.outputs.version }} 2>&1 | tee ../dist/gradle.log
           cp app/build/outputs/apk/release/app-release*.apk ../dist/Einkauf-${{ steps.ver.outputs.version }}.apk
 
+      - name: Update-Paket für das NAS (unterschrieben mit demselben Schlüssel)
+        if: env.IS_RELEASE == 'true'
+        run: |
+          python3 tools/build_www.py web
+          python3 tools/paket.py dist/Einkauf-App.json
+          grep -q '"version": "${{ steps.ver.outputs.version }}"' www/build-info.js || { echo "::error::package.json und CHANGELOG haben verschiedene Versionen"; exit 1; }
+          keytool -importkeystore -noprompt -srckeystore "$ANDROID_KEYSTORE_FILE" -srcalias einkauf -srcstorepass:env ANDROID_KEYSTORE_PASSWORD -destkeystore "$RUNNER_TEMP/k.p12" -deststoretype PKCS12 -deststorepass:env ANDROID_KEYSTORE_PASSWORD 2>/dev/null
+          openssl pkcs12 -in "$RUNNER_TEMP/k.p12" -nocerts -nodes -passin env:ANDROID_KEYSTORE_PASSWORD 2>/dev/null | openssl pkey -out "$RUNNER_TEMP/k.pem"
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/k.pem" dist/Einkauf-App.json | base64 -w0 > dist/Einkauf-App.json.sig
+          rm -f "$RUNNER_TEMP/k.p12" "$RUNNER_TEMP/k.pem"
+          base64 -d dist/Einkauf-App.json.sig > "$RUNNER_TEMP/sig"
+          openssl dgst -sha256 -verify nas/paket.pub -signature "$RUNNER_TEMP/sig" dist/Einkauf-App.json
+
       - name: Signatur prüfen
         if: env.IS_RELEASE == 'true'
         env:
@@ -176,3 +189,5 @@ jobs:
           files: |
             dist/Einkauf-${{ steps.ver.outputs.version }}.apk
             dist/SHA256SUMS.txt
+            dist/Einkauf-App.json
+            dist/Einkauf-App.json.sig

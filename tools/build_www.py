@@ -7,10 +7,11 @@ root = pathlib.Path(__file__).resolve().parent.parent; src = root / 'web'; kanal
 version = sys.argv[2] if kanal == 'direct' else json.loads((root / 'package.json').read_text())['version']; assert re.fullmatch(r'\d+\.\d+\.\d+', version)
 lp = os.environ.get('LIFEPILOT_ORIGINS', '').split() if kanal != 'test' else []
 for o in lp: assert re.fullmatch(r'https://[a-z0-9.-]+(:\d+)?|http://(127\.0\.0\.1|localhost)(:\d+)?', o), f'ungültige Adresse {o}'
-info = {'version': version, 'channel': kanal, 'lifepilot': lp}
+m = re.search(r'^## ' + re.escape(version) + r'\s*\n(.*?)(?=^## |\Z)', (root / 'CHANGELOG.md').read_text(encoding='utf-8'), re.S | re.M)
+info = {'version': version, 'channel': kanal, 'lifepilot': lp, 'neu': [z[2:].strip() for z in (m[1] if m else '').splitlines() if z.startswith('- ')]}
 nas = os.environ.get('EINKAUF_NAS_TEST', '')            # nur für automatische Tests
 if nas: assert re.fullmatch(r'http://127\.0\.0\.1:\d+', nas); info['nasTest'] = nas
-bi = 'window.APP_BUILD = Object.freeze(' + json.dumps(info) + ');\n'
+bi = 'window.APP_BUILD = Object.freeze(' + json.dumps(info, ensure_ascii=False) + ');\n'
 font = lambda w: root / f'node_modules/@fontsource/figtree/files/figtree-latin-{w}-normal.woff2'
 face = lambda w, u: f"@font-face{{font-family:Figtree;font-weight:{w};font-display:swap;src:url({u}) format('woff2')}}\n"
 html = (src / 'index.html').read_text(encoding='utf-8')
@@ -24,7 +25,7 @@ shutil.copytree(src / 'js', out / 'js')
 for f in ('app.css', 'manifest.webmanifest'): shutil.copy(src / f, out / f)
 for w in (500, 700): shutil.copy(font(w), out / 'fonts')
 (out / 'fonts.css').write_text(''.join(face(w, 'fonts/' + font(w).name) for w in (500, 700)))
-(out / 'build-info.js').write_text(bi)
+(out / 'build-info.js').write_text(bi, encoding='utf-8')
 def vorne(n):                                           # Vordergrund für das Android-Symbol: Tasche in der sicheren Mitte, Rest durchsichtig
     s = n * 4; k = s / 100 * .78; o = s * .11; im = Image.new('RGBA', (s, s), (0, 0, 0, 0)); d = ImageDraw.Draw(im); I = '#161616'; X = lambda *v: [o + x * k for x in v]
     d.arc(X(37, 22, 63, 58), 180, 360, fill=I, width=round(5*k)); d.rounded_rectangle(X(26, 40, 74, 78), 6*k, fill=I); d.line([tuple(X(40, 59)), tuple(X(48, 67)), tuple(X(62, 51))], fill=(0, 0, 0, 0), width=round(5.5*k), joint='curve'); return im.resize((n, n), Image.LANCZOS)

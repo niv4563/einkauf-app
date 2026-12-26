@@ -89,3 +89,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--fl);padding:12p
 /* Fläche hinter den Android-Tasten, damit kein Artikel darunter durchscheint */
 body::after{content:"";position:fixed;z-index:4;left:0;right:0;bottom:0;height:var(--ou);background:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.neuv{max-width:1240px;margin:14px 16px 0}@media(min-width:1272px){.neuv{margin:14px auto 0}}.neuv>div:first-child{flex:1 1 260px}.neuv b{font-size:17px}.neuv .kns{margin:0}.neuv details{border:0}.neuv summary{padding:6px 0;font-size:15px;min-height:0}.neuv a{color:inherit}
+.neues{margin:6px 0 0;padding-left:20px}.neues li{margin:4px 0}.schr{padding-left:22px;margin:0 0 16px}.schr li{margin:8px 0}

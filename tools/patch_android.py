@@ -33,7 +33,9 @@ x = m.read_text(encoding='utf-8')
 x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"')
 if 'usesCleartextTraffic' not in x:
     x = x.replace('<application', '<application\n        android:usesCleartextTraffic="false"', 1)
-assert 'android:allowBackup="false"' in x
+for r in ('REQUEST_INSTALL_PACKAGES', 'UPDATE_PACKAGES_WITHOUT_USER_ACTION'):      # Updates direkt in der App (native/AppUpdatePlugin.java)
+    if r not in x: x = x.replace('</manifest>', f'    <uses-permission android:name="android.permission.{r}" />\n</manifest>')
+assert 'android:allowBackup="false"' in x and 'REQUEST_INSTALL_PACKAGES' in x
 m.write_text(x, encoding='utf-8')
 res = app / 'src' / 'main' / 'res'
 shutil.rmtree(res / 'mipmap-anydpi-v26', ignore_errors=True)
@@ -60,4 +62,7 @@ if 'windowSplashScreenBackground' not in t:
     assert t.count('<item name="android:background">@drawable/splash</item>') == 1
     t = t.replace('<item name="android:background">@drawable/splash</item>', '<item name="windowSplashScreenBackground">@color/ic_launcher_background</item>\n        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_vorne</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>')
     st.write_text(t, encoding='utf-8')
+j = app / 'src' / 'main' / 'java' / 'ch' / 'nivaram' / 'einkauf'; assert (j / 'MainActivity.java').exists()
+shutil.copy(root / 'native' / 'AppUpdatePlugin.java', j)
+(j / 'MainActivity.java').write_text('package ch.nivaram.einkauf;\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(AppUpdatePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}\n', encoding='utf-8')
 print('Android-Projekt angepasst')

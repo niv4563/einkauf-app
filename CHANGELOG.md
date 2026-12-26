@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.6.0
+
+- Updates direkt in der App: Sie zeigt neue Versionen selbst an, und ein Tipp auf «Jetzt aktualisieren» genügt.
+- Am PC holt dein NAS neue Versionen von selbst. Du musst keine Dateien mehr hochladen.
+- Handy und PC verbinden: Die App führt dich Schritt für Schritt und erinnert dich, solange ein Gerät allein ist.
+- Unter Mehr siehst du deine Version und was neu ist.
+
 ## 1.5.0
 
 - Über 1000 Artikel statt 258, in jeder Abteilung nach Untergruppen geordnet, zum Beispiel «Tamilische Küche» oder «Wäsche».
