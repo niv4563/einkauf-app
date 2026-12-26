@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Einkauf, MenuPilot, LifePilot-Dienste und gemeinsamer Speicher zusammen im Browser. Nur erfundene Daten.
 Aufruf: python3 tests/e2e.py <Ordner lifepilot> <Ordner menupilot-app>"""
-import functools, http.server, json, os, pathlib, re, socket, socketserver, subprocess, sys, tempfile, threading, urllib.request
+import urllib.error, functools, http.server, json, os, pathlib, re, socket, socketserver, subprocess, sys, tempfile, threading, urllib.request
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent; LP, MP = (pathlib.Path(a).resolve() for a in sys.argv[1:3]); fails = []; errs = []
 def check(n, ok, info=''): print(('  ok    ' if ok else 'FEHLER  ') + n + ('' if ok else f'  {str(info)[:500]}')); ok or fails.append(n)
@@ -10,9 +10,11 @@ def serve(d, p=0):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     s = socketserver.ThreadingTCPServer(('127.0.0.1', p), functools.partial(Q, directory=str(d))); threading.Thread(target=s.serve_forever, daemon=True).start(); return f'http://127.0.0.1:{s.server_address[1]}'
-tmp = tempfile.mkdtemp(); ps = [port() for _ in range(3)]; nasp, webp = port(), port()
+tmp = tempfile.mkdtemp(); ps = [port() for _ in range(3)]; nasp = webp = port()
 svc = subprocess.Popen(['node', str(LP / 'tests/run-services.js'), tmp, *map(str, ps)], stdout=subprocess.PIPE, text=True); D = json.loads(svc.stdout.readline())
-nas = subprocess.Popen(['node', str(ROOT / 'nas/server.js')], stdout=subprocess.PIPE, text=True, env={**os.environ, 'DATEN': tmp + '/nas', 'PORT': str(nasp), 'WARTEN': '2', 'HERKUNFT': f'http://127.0.0.1:{webp}', 'NETZWACHE': '0'})
+env = {**os.environ, 'LIFEPILOT_ORIGINS': f"{D['hub']} {D['sc']}"}
+subprocess.run([sys.executable, 'tools/build_www.py', 'web'], cwd=ROOT, env={**env, 'EINKAUF_NAS_TEST': f'http://127.0.0.1:{nasp}'}, check=True, capture_output=True)
+nas = subprocess.Popen(['node', str(ROOT / 'nas/server.js')], stdout=subprocess.PIPE, text=True, env={**os.environ, 'DATEN': tmp + '/nas', 'PORT': str(nasp), 'WARTEN': '2', 'WWW': str(ROOT / 'www'), 'NETZWACHE': '0'})
 code = ''
 while not code: m = re.search(r'Einrichtcode: (\S+)', nas.stdout.readline()); code = m[1] if m else ''
 def admin(url, key, kid, meth, path, body=None):
@@ -22,15 +24,13 @@ def admin(url, key, kid, meth, path, body=None):
 def register(kid, app, jwk):
     f = pathlib.Path(D['scReg']); g = json.loads(f.read_text()); g['keys'][kid] = {'principal': app, 'device': 'e2e', 'publicKey': jwk}; f.write_text(json.dumps(g))
     admin(D['core'], D['owner'], 'owner-1', 'POST', '/v1/admin/devices', {'key_id': kid, 'principal': app, 'device': 'e2e', 'public_key': jwk})
-env = {**os.environ, 'LIFEPILOT_ORIGINS': f"{D['hub']} {D['sc']}"}
 try:
     check('Client-Kopien unverändert', all((d / 'web/js/lifepilot-client.js').read_bytes() == (LP / 'clients/lifepilot-client.js').read_bytes() for d in (ROOT, MP)))
-    subprocess.run([sys.executable, 'tools/build_www.py', 'web'], cwd=ROOT, env={**env, 'EINKAUF_NAS_TEST': f'http://127.0.0.1:{nasp}'}, check=True, capture_output=True)
     subprocess.run([sys.executable, 'tools/build_www.py', 'web', '0.0.0', 'web'], cwd=MP, env=env, check=True, capture_output=True)
     for q in ('menu', 'privat', 'arbeit'):
         for k in ('list', 'bought'): admin(D['core'], D['owner'], 'owner-1', 'POST', '/v1/admin/shares', {'contract': f'{q}.shopping-{k}.v1', 'valid_until': '2099-01-01T00:00:00Z'})
     admin(D['core'], D['owner'], 'owner-1', 'POST', '/v1/admin/shares', {'contract': 'menu.food-costs.v1', 'valid_until': '2099-01-01T00:00:00Z'})
-    ein, mpu = serve(ROOT / 'www', webp), serve(MP / 'www')
+    ein, mpu = f'http://127.0.0.1:{nasp}', serve(MP / 'www')
     with sync_playwright() as pw:
         exe = '/usr/bin/google-chrome'; b = pw.chromium.launch(**({'executable_path': exe} if os.path.exists(exe) else {}))
         def page(u, w=390, h=844):
@@ -49,6 +49,14 @@ try:
         e.click('#ansicht'); e.fill('#suche', 'Chips'); e.press('#suche', 'Enter'); e.click('[data-a=lspaeter]'); e.click('#ansicht'); check('Im Laden: zuerst überlegen', 'Chips' in e.inner_text('#liste') and e.inner_text('#stand') == '2 offen')
         e.evaluate("{const i=offen(S).find(i=>i.n==='Chips');S.items[i.id]={...i,bis:Date.now()-1,t:Date.now()};sichern()}"); e.click('[data-a=lassen]'); check('Nein, lassen', 'gelassen' in e.inner_text('.bil') and 'Chips' not in names(e))
         e.click('[data-a=mehr]'); e.locator('#ban').evaluate('x=>{x.closest("details").open=true}'); e.uncheck('#ban'); e.click('[data-a=zu]'); e.evaluate("setze('Schal','')"); check('Ausschalten wirkt', e.inner_text('#stand') == '3 offen', e.inner_text('#stand')); e.evaluate("weg(S,offen(S).filter(i=>i.n==='Schal').map(i=>i.id));bremsSetz({an:true})")
+        # Aktionen und Plan
+        def st(p, m='GET', h={}):
+            try: return urllib.request.urlopen(urllib.request.Request(ein + p, method=m, headers=h)).status
+            except urllib.error.HTTPError as x: return x.code
+        check('NAS liefert nur die App, Daten nur mit Zugang', st('/') == 200 and st('/js/02-logik.js') == 200 and st('/../server.js') != 200 and st('/server.js') != 200 and st('/%2e%2e/server.js') != 200 and st('/v1/daten') == 401 and st('/v1/daten', h={'Origin': 'https://boese.example'}) == 403)
+        e.click('[data-a=mehr]'); e.locator('#at').evaluate('x=>{x.closest("details").open=true}'); e.select_option('#al', 'Denner'); e.fill('#at', '30%\n3.50\nstatt 5.–\nTest Vollmilch\nSchweiz, 2 Liter\n30%\n9.–\nstatt 12.–\nMilchschokolade\n10 x 100 g'); e.click('[data-a=aktein]')
+        check('Aktion eingelesen und zugeordnet', '2 Aktionen von Denner' in e.inner_text('#toast') and '1 passen' in e.inner_text('#toast'), e.inner_text('#toast')); e.evaluate("planSp({laden:'Denner'})"); check('Kachel zeigt Aktion, Plan zeigt zwei Tage', e.locator('.ak').count() == 1 and e.locator('.plan button').count() == 2 and '1 in Aktion' in e.inner_text('.plan'), e.inner_text('.plan'))
+        e.locator('.plan button').nth(1).click(); n2 = e.locator('#liste .auf').count(); e.locator('.plan button').nth(1).click(); check('Plan filtert die Liste', n2 < e.locator('#liste .auf').count()); e.fill('#suche', 'schoko'); check('Suche findet Aktionen', 'Milchschokolade' in e.inner_text('#treffer')); e.fill('#suche', '')
         # Gemeinsamer Speicher
         e.evaluate("c=>nasErstes('einkauf.test.ts.net',c)", code); inv = e.evaluate('nasEinladen()'); pc = page(ein, 1280, 850); pc.evaluate("setze('Seife','')"); pc.evaluate("c=>nasBeitreten('einkauf.test.ts.net',c)", inv); e.wait_for_timeout(2500)
         check('PC und Handy zeigen dieselbe Liste', names(e) == names(pc) and 'Seife' in names(e) and 'Milch' in names(pc), (names(e), names(pc)))

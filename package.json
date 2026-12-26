@@ -1,1 +1,1 @@
-{ "name": "einkauf-app", "private": true, "version": "1.1.0", "license": "UNLICENSED", "scripts": { "test": "node --test tests/logik.test.js", "www": "python3 tools/build_www.py web" }, "dependencies": { "@fontsource/figtree": "5.3.1" }, "engines": { "node": ">=22" } }
+{ "name": "einkauf-app", "private": true, "version": "1.2.0", "license": "UNLICENSED", "scripts": { "test": "node --test tests/logik.test.js tests/aktionen.test.js", "www": "python3 tools/build_www.py web" }, "dependencies": { "@fontsource/figtree": "5.3.1" }, "engines": { "node": ">=22" } }

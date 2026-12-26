@@ -3,8 +3,8 @@
    zusammengeführt, die neuere Änderung gilt. Dadurch kann kein Gerät den Stand des anderen überschreiben. */
 if (typeof require !== 'undefined' && typeof ABT === 'undefined') Object.assign(globalThis, require('./01-katalog.js'));
 const QUELLEN = { menupilot: { n: 'MenuPilot', q: 'menu' }, privatplaner: { n: 'Privatplaner', q: 'privat' }, arbeitsplaner: { n: 'Arbeitsplaner', q: 'arbeit' } };
-const TABELLEN = ['items', 'recent', 'out', 'src', 'set', 'log'], TAG = 864e5, HALTEN = 180 * TAG, WARTEN_MS = 120e3, NOCHMAL_MS = 20 * 3600e3;
-const leer = () => ({ v: 1, items: {}, recent: {}, out: {}, src: {}, set: {}, log: {} });
+const TABELLEN = ['items', 'recent', 'out', 'src', 'set', 'log', 'akt'], TAG = 864e5, HALTEN = 180 * TAG, WARTEN_MS = 120e3, NOCHMAL_MS = 20 * 3600e3;
+const leer = () => ({ v: 1, items: {}, recent: {}, out: {}, src: {}, set: {}, log: {}, akt: {} });
 const norm = s => String(s).toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim();
 const saeubern = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const tagIso = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -123,4 +123,4 @@ function ausgang(S, now = Date.now()) {
 const gemeldet = (S, refs, now = Date.now()) => { for (const r of refs) if (S.out[r]) S.out[r] = { ...S.out[r], sent: now, t: now }; };
 const reihenfolge = S => { const o = S.set.order?.w || []; const alle = Object.keys(ABT); return [...o.filter(c => alle.includes(c)), ...alle.filter(c => !o.includes(c))]; };
 function alsText(S) { const G = gruppen(S).filter(g => !g.w); return 'Einkauf\n' + reihenfolge(S).flatMap(c => G.filter(g => g.c === c).map(g => `- ${g.n}${g.s ? ` (${g.s})` : ''}`)).join('\n'); }
-if (typeof module !== 'undefined') module.exports = { QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, bremse, mussWarten, ueberlegen, entscheiden, aufListe, nochWarten, lassen, spontan, bilanz, rappen, tagIso, WARTEN_MS, NOCHMAL_MS };
+if (typeof module !== 'undefined') module.exports = { norm, TAG, QUELLEN, leer, zusammen, stabil, zerlegen, einordnen, gruppen, dazu, kaufen, zurueck, weg, faellig, eingang, ausgang, gemeldet, reihenfolge, alsText, offen, bremse, mussWarten, ueberlegen, entscheiden, aufListe, nochWarten, lassen, spontan, bilanz, rappen, tagIso, WARTEN_MS, NOCHMAL_MS };

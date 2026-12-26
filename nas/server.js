@@ -29,16 +29,23 @@ function keep(){                                                     // frühere
   try{ const p = path.join(DIR, 'stand.json'); if(!fs.existsSync(p)) return; fs.copyFileSync(p, path.join(VER, `${new Date().toISOString().slice(0, 10)}_${String(head.rev).padStart(9, '0')}.json`));
     const L = fs.readdirSync(VER).filter(f => /^\d{4}-\d\d-\d\d_\d+\.json$/.test(f)).sort().reverse(), day = new Set(); L.forEach((f, i) => { const d = f.slice(0, 10), first = !day.has(d); day.add(d); if(i >= 20 && !(first && day.size <= 30)) fs.unlinkSync(path.join(VER, f)); });
   }catch(e){ console.error('Verlauf:', e.message); } }
+/* Die App selbst (nur diese Dateien, beim Start gelesen; kein Zugriff auf andere Pfade) */
+const WWW = process.env.WWW || '/app/www', APP = new Map(), ART = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+(function lade(d, w){ if(!fs.existsSync(d)) return; for(const e of fs.readdirSync(d, { withFileTypes: true })){ const p = path.join(d, e.name); if(e.isDirectory()) lade(p, w + e.name + '/'); else if(e.isFile() && ART[path.extname(e.name)]) APP.set(w + e.name, { b: fs.readFileSync(p), t: ART[path.extname(e.name)] }); } })(WWW, '/');
+if(APP.has('/index.html')) APP.set('/', APP.get('/index.html'));
+const eigen = (o, q) => { try{ return new URL(o).host === q.headers.host; }catch(e){ return false; } };      // die App vom NAS selbst
 const wake = () => { for(const w of [...waiters]) w(); };
 
 const srv = http.createServer(async (q, a) => {
   const o = q.headers.origin, H = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'", 'Referrer-Policy': 'no-referrer', Vary: 'Origin' };
+  const erlaubt = !o || ORIGINS.has(o) || eigen(o, q);
   if(o && ORIGINS.has(o)) Object.assign(H, { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'authorization, content-type, if-match', 'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE', 'Access-Control-Max-Age': '600', 'Access-Control-Allow-Private-Network': 'true' });
   const send = (s, j) => { if(a.writableEnded || a.destroyed) return; a.writeHead(s, { ...H, 'Content-Type': 'application/json' }); a.end(j === undefined ? '' : typeof j === 'string' ? j : JSON.stringify(j)); };
   try{
     const u = new URL(q.url, 'http://x'), P = q.method + ' ' + u.pathname;
     if(P === 'GET /gesund') return send(200, { ok: true });
-    if(o && !ORIGINS.has(o)) return send(403, { f: 'Herkunft nicht erlaubt' });
+    if(q.method === 'GET' || q.method === 'HEAD'){ const f = APP.get(u.pathname); if(f){ a.writeHead(200, { 'Content-Type': f.t, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' }); return a.end(q.method === 'HEAD' ? undefined : f.b); } }
+    if(!erlaubt) return send(403, { f: 'Herkunft nicht erlaubt' });
     if(q.method === 'OPTIONS') return send(204);
     if(blocked()) return send(429, { f: 'Zu viele Fehlversuche' });
     if(P === 'POST /v1/einrichten'){ const b = await body(q, 4000); if(!setup || !same(setup.h, sha(String(b.code || '')))){ failed(); if(setup && ++setup.n >= 10) setup = null; return send(403, { f: 'Einrichtcode falsch oder schon benutzt' }); } setup = null; return send(200, { ...newDev(b.name), ep: head.ep, rev: head.rev }); }

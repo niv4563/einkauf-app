@@ -28,6 +28,7 @@ services:
       - PORT=8080
     volumes:
       - ./server.js:/app/server.js:ro
+      - ./www:/app/www:ro
       - ./daten:/daten
     read_only: true
     cap_drop: ["ALL"]

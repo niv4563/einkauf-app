@@ -53,6 +53,8 @@ h2 i{width:14px;height:14px;border-radius:4px;background:var(--k)}
 .hinweis{background:light-dark(#fff3b8,#3b3410);border-radius:14px;padding:14px 16px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:15px}
 .hinweis span{flex:1 1 260px}
 .still{border:1.5px solid var(--linie);border-radius:12px;background:none;min-height:44px;padding:0 16px;font-weight:700}
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}.plan button{border:2px solid var(--linie);border-radius:14px;background:none;text-align:left;padding:10px 14px;display:grid;min-height:84px;align-content:start}.plan b{font-size:18px}.plan span{font-size:15px}.plan small{color:var(--leise);font-size:14px}.plan button[aria-pressed=true]{border-color:var(--ink);background:var(--fl)}
+.ak{position:absolute;left:0;top:0;background:var(--gelb);color:#161616;font-style:normal;font-weight:700;font-size:13px;line-height:1;padding:5px 8px;border-radius:14px 0 10px 0}.z .ap{display:block;color:var(--ink);font-weight:700}
 .frage{border-radius:14px;background:var(--fl);padding:14px 16px;margin-bottom:14px}.frage>div:first-child{display:flex;gap:14px;align-items:center}.frage em{font-style:normal;font-size:34px}.frage p{margin:0;font-size:15px}.frage b{font-size:17px}
 .stapel{display:grid;gap:8px}
 .bil{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bil div{background:var(--fl);border-radius:14px;padding:12px 14px;font-size:15px}.bil b{display:block;font-size:28px;line-height:1.1}
